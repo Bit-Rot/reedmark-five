@@ -73,21 +73,24 @@ export function effectIcon(kind: EffectKey, image?: string): HTMLElement {
   return node;
 }
 
-export function effectChip(kind: EffectKey, value: number | string, image?: string): HTMLElement {
-  return element('span', `chip chip--${kind}`, effectIcon(kind, image), '' + value);
+type ChipStyle = 'icons' | 'labels';
+
+export function effectChip(kind: EffectKey, value: number | string, image?: string, style: ChipStyle = 'icons'): HTMLElement {
+  const label = style === 'labels' ? element('span', 'chip-label', `${value} ${EFFECTS[kind].name}`.trim()) : String(value);
+  return element('span', `chip chip--${kind}`, effectIcon(kind, image), label);
 }
 
-function faceChip(part: Part, image?: string): HTMLElement {
-  const chip = effectChip(part.kind, amount(part), image);
+function faceChip(part: Part, image?: string, style?: ChipStyle): HTMLElement {
+  const chip = effectChip(part.kind, amount(part), image, style);
   if (part.active) chip.classList.add('is-ready');
   return chip;
 }
 
-export function chips(face: Face, boost = 0): HTMLElement {
+export function chips(face: Face, boost = 0, style: ChipStyle = 'icons'): HTMLElement {
   const row = element('span', 'chips');
-  effectiveParts(face, boost).forEach((part, i) => row.append(faceChip(part, i === 0 ? face.image : undefined)));
-  if (face.target === 'all') row.append(effectChip('cleave', ''));
-  if (face.salvage) row.append(effectChip('salvage', face.salvage));
+  effectiveParts(face, boost).forEach((part, i) => row.append(faceChip(part, i === 0 ? face.image : undefined, style)));
+  if (face.target === 'all') row.append(effectChip('cleave', '', undefined, style));
+  if (face.salvage) row.append(effectChip('salvage', face.salvage, undefined, style));
   row.setAttribute('aria-hidden', 'true');
   return row;
 }

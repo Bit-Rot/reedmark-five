@@ -148,11 +148,17 @@
     width: clamp(58px, 7.6vw, 116px); height: clamp(60px, 12vh, 118px);
     background: transparent; color: white; touch-action: none; cursor: grab; padding: 0; border-radius: 9px;
   }
-  .stage-cube .cube-tag {
-    position: absolute; left: 50%; bottom: -3px; transform: translateX(-50%); padding: 3px 7px;
-    font-size: .65rem; font-weight: 760; letter-spacing: .03em; color: #e6d2ab;
-    background: #142024d9; border: 1px solid #9d855050; border-radius: 4px; pointer-events: none;
+  .cube-tag {
+    position: absolute; left: 50%; top: calc(100% - 14px); transform: translateX(-50%);
+    width: max-content; max-width: min(12rem, calc(16.8vw - 1px), calc(19vh - 4px));
+    padding: 3px 5px; color: #f3e3be; background: #142024f2;
+    border: 1px solid #9d855075; border-radius: 4px; pointer-events: none;
   }
+  .cube-tag .chips { gap: 2px 6px; }
+  .cube-tag .chip { min-width: 0; max-width: 100%; font-size: .68rem; line-height: 1.17; }
+  .cube-tag .chip-label { white-space: normal; overflow-wrap: anywhere; }
+  .cube-tag small { display: block; margin-top: 2px; color: #cbb88e; font-size: .57rem; }
+  .cube-tag .formation-die-hazards { flex-wrap: wrap; }
   .stage-cube:hover .cube-tag { color: #fff2c8; border-color: #e5c173; }
   .world-face { display: none; }
   [data-rolling="true"] .stage-cube { cursor: default; pointer-events: none; }
@@ -334,7 +340,6 @@
     .intents { gap: 2px; }
     .intent { min-width: 14px; min-height: 18px; padding: 2px; border-radius: 3px; font-size: .61rem; }
     .stage-cube { width: clamp(45px,13vw,75px); height: clamp(44px,10vh,78px); }
-    .stage-cube .cube-tag { font-size: .54rem; padding: 2px 3px; bottom: 1px; }
     .combat-tray { bottom: max(12px,env(safe-area-inset-bottom)); padding: 8px; }
     .socket { height: 52px; }
     .rack { gap: 4px; }
@@ -342,6 +347,25 @@
     .seated .chip { font-size: .68rem; }
     .seated .chips { gap: 3px; }
     .offer-grid { grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); }
+  }
+  @media (max-width: 500px), (max-height: 540px) and (min-aspect-ratio: 3/2) {
+    .cube-tag { padding: 2px 1px; }
+    .cube-tag .chips { gap: 2px 4px; }
+    .cube-tag .chip { font: 700 .64rem/1.14 Arial, sans-serif; letter-spacing: -.015em; }
+    .cube-tag .chips .effect-icon { display: none; }
+  }
+  @media (max-height: 540px) and (min-aspect-ratio: 3/2) {
+    #game { --side-tray-width: min(270px, 38vw); --side-tray-gap: max(8px, env(safe-area-inset-right)); }
+    #game:has([data-phase="battle"]) #stage {
+      right: calc(var(--side-tray-width) + var(--side-tray-gap) + 8px);
+    }
+    [data-phase="battle"] .combat-tray {
+      left: auto; right: var(--side-tray-gap); transform: none; width: var(--side-tray-width);
+    }
+    .combat-tray .control { padding-inline: 8px; }
+    .stage-cube, .cube-tag {
+      max-width: min(calc((100vw - var(--side-tray-width) - var(--side-tray-gap) - 8px) / 8.2), calc(19vh - 4px));
+    }
   }
   @media (max-height: 580px) {
     .hud { padding-top: 10px; }

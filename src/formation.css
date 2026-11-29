@@ -23,8 +23,6 @@
     border-color: #fad182; background: #5c5139; box-shadow: 0 0 0 2px #e9c67544;
   }
   .formation-hint { margin: 7px 2px 0; color: #e3d4ba; font-size: .875rem; line-height: 1.25; }
-  .formation-die-tag .chips { flex-wrap: nowrap; }
-  .formation-die-tag small { display: block; text-align: center; }
   .formation-die-meta, .formation-die-hazards {
     display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0;
   }
@@ -67,7 +65,7 @@
     [data-orden] .enemy-actor .intent { gap: 2px; padding: 2px 3px; }
     [data-orden] .enemy-actor .intent .chip { font-size: .68rem; }
     .actor-hazard-target { padding-right: 2px; }
-    .formation-die-tag .chip, .formation-cell-heading .chip { font-size: .7rem; }
+    .formation-cell-heading .chip { font-size: .7rem; }
     .formation-hint { font-size: .76rem; }
   }
   @media (max-height: 580px) {

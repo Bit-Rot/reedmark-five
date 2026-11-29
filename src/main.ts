@@ -226,18 +226,18 @@ function worldLayer(): HTMLElement {
     const face = rollFace(state, roll);
     const position = state.relics?.length ? shopSlotLabel[roll.slot] : '';
     const hazards = ordered() ? dieHazards(combat, roll.dieId) : [];
-    const dieButton = button(`stage-cube tone-${identity.tone}`, 'die', position ? `${faceText(face)}, ${position}` : faceText(face),
-      element('span', 'world-face', faceEmblem(face)), ordered()
-        ? element('span', 'cube-tag formation-die-tag', chips(face),
-          hazards.length ? element('span', 'formation-die-hazards', ...hazards.map(hazardChip)) : null,
-          position ? element('small', '', position) : null)
-        : position ? element('span', 'cube-tag', position) : null);
+    const label = faceText(face, roll.boost);
+    const preview = element('span', 'cube-tag', chips(face, roll.boost, 'labels'),
+      hazards.length ? element('span', 'formation-die-hazards', ...hazards.map(hazardChip)) : null,
+      position ? element('small', '', position) : null);
+    const dieButton = button(`stage-cube tone-${identity.tone}`, 'die', position ? `${label}, ${position}` : label,
+      element('span', 'world-face', faceEmblem(face)), preview);
     if (ordered()) dieButton.setAttribute('aria-description',
       ['Tap to hold, drag to arrange, or press a number from 1 to 5.', ...hazards.map(hazardLabel)].join(' '));
     dieButton.dataset.worldDie = roll.dieId;
     dieButton.dataset.die = roll.dieId;
     dieButton.dataset.inspectDie = roll.dieId;
-    helpOn(dieButton, face);
+    helpOn(dieButton, face, roll.boost);
     dieButton.dataset.focus = roll.dieId;
     world.append(dieButton);
   });
@@ -1473,7 +1473,8 @@ document.addEventListener('pointerup', event => {
   };
   if (state.combat?.phase === 'roll') {
     const drop = document.elementsFromPoint(event.clientX, event.clientY);
-    const inStage = drop.includes(stage) && event.clientY < (view.querySelector('.combat-tray')?.getBoundingClientRect().top ?? innerHeight);
+    const trayTop = view.querySelector('.combat-tray')?.getBoundingClientRect().top ?? innerHeight;
+    const inStage = drop.includes(stage) && (event.clientY < trayTop || stage.clientWidth < view.clientWidth);
     if (ordered()) {
       const slot = formationSlotAt(event.clientX, event.clientY, id);
       if (slot) {

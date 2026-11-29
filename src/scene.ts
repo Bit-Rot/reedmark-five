@@ -72,6 +72,7 @@ export class Battlefield {
   private width = 1;
   private height = 1;
   private compact = false;
+  private trayBesideStage = false;
   private crowded = false;
   private onProjection: () => void;
   readonly motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -111,6 +112,7 @@ export class Battlefield {
     this.height = Math.max(this.container.clientHeight, 1);
     const aspect = this.width / this.height;
     this.compact = aspect < 1.04;
+    this.trayBesideStage = this.width < (this.container.parentElement?.clientWidth ?? this.width);
     const visibleWidth = Math.max(this.compact ? 10.0 : 13.4, Math.min(aspect * 8.25, 21));
     const visibleHeight = visibleWidth / aspect;
     Object.assign(this.camera, { left: -visibleWidth / 2, right: visibleWidth / 2, top: visibleHeight / 2, bottom: -visibleHeight / 2 });
@@ -264,7 +266,7 @@ export class Battlefield {
 
   private dicePosition(index: number): THREE.Vector3 {
     const depth = this.compact ? (this.crowded ? 3.03 : 2.38) : 2.35;
-    return new THREE.Vector3((index - 2) * (this.compact ? 1.68 : 1.66), .5, depth);
+    return new THREE.Vector3((index - 2) * (this.compact ? 1.68 : 1.66), .5, depth + (this.trayBesideStage ? .8 : 0));
   }
 
   syncDice(dice: readonly { die: Die; faces: Record<Slot, Face>; slot: Slot; shown: boolean }[], animate: ReadonlySet<string> = new Set(), lead = 0): void {

@@ -582,6 +582,49 @@ test('the shop sells relics and previews a face copy without ending the visit', 
   await expect(page.locator('.stage-cube .cube-tag')).toHaveCount(5);
 });
 
+test('loose dice show their named keywords on mobile and refresh them after rerolling', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+  });
+  await using cleanup = { [Symbol.asyncDispose]: () => context.close() };
+  const page = await context.newPage();
+  const state = newRun('fixed', 231, 'barbarian');
+  state.combat!.rolls[0].slot = 'left';
+  state.combat!.rolls[4].slot = 'left';
+  state.dice[0].upgrades = { left: [{ keyword: 'weak', x: 1 }, { keyword: 'cleave' }] };
+  state.combatRng = 750; // The first reroll lands on Far Right.
+  await saveFixture(page, state);
+
+  const tag = (id: string) => die(page, id).locator('.cube-tag');
+  await expect(tag('d0').locator('.chip-label')).toHaveText(['4 Damage', '1 Weak', 'Cleave']);
+  await expect(tag('d4').locator('.chip-label')).toHaveText(['3 Damage', '1 Vulnerable', 'Exert']);
+  await expect(page.locator('.stage-cube .cube-tag:visible')).toHaveCount(5);
+  const boxes = await page.locator('.stage-cube .cube-tag').evaluateAll(tags => tags.map(tag => tag.getBoundingClientRect().toJSON()));
+  const tray = (await page.locator('.combat-tray').boundingBox())!;
+  for (const [index, box] of boxes.entries()) {
+    expect(box.left).toBeGreaterThan(0);
+    expect(box.right).toBeLessThan(320);
+    expect(box.bottom).toBeLessThan(tray.y);
+    if (index > 0) expect(boxes[index - 1].right).toBeLessThan(box.left);
+  }
+  expect(boxes[4].top).toBeGreaterThan((await center(die(page, 'd4'))).y);
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(() => page.locator('.stage-cube .cube-tag').evaluateAll(tags => {
+    const tray = document.querySelector('.combat-tray')!.getBoundingClientRect();
+    return tags.every(tag => {
+      const box = tag.getBoundingClientRect();
+      return box.bottom < innerHeight && box.right < tray.left;
+    });
+  })).toBe(true);
+  await page.setViewportSize({ width: 320, height: 568 });
+
+  for (const id of ['d0', 'd1', 'd2', 'd3']) await die(page, id).tap();
+  await expect(page.locator('.stage-cube .cube-tag')).toHaveCount(1);
+  await action(page, 'reroll').tap();
+  await expect(tag('d4').locator('.chip-label')).toHaveText(['Blank']);
+});
+
 test('mobile long press inspects a battle die without holding or playing it', async ({ browser }) => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
