@@ -1,5 +1,5 @@
 import { compileFace } from '../src/data/runtime.ts';
-import { CHARACTERS, DATA, DICE, ITEMS } from '../src/content.ts';
+import { CHARACTERS, DATA, DICE, DISCOVERY_DICE, ITEMS } from '../src/content.ts';
 import { bossDue, explorationDistance } from '../src/campaign-map.ts';
 import { currentRoom, newRun } from '../src/game.ts';
 import { SLOTS } from '../src/model.ts';
@@ -28,6 +28,18 @@ if (process.argv[2] === 'face') {
 
 const audit = process.argv[2];
 const auditHero = process.argv[3];
+if (audit === 'discoveries') {
+  console.table(DISCOVERY_DICE.map(id => {
+    const die = DICE[id];
+    const values = SLOTS.map(slot => estimateFaceValue(die.faces[slot]));
+    return {
+      Die: die.name,
+      ...Object.fromEntries(SLOTS.map((slot, index) => [slot, values[index].toFixed(1)])),
+      'Average pips': (values.reduce((sum, value) => sum + value, 0) / SLOTS.length).toFixed(2),
+    };
+  }));
+  process.exit(0);
+}
 if (audit === 'items' || audit === 'starters') {
   if (auditHero && !(audit === 'items' && auditHero === 'shared') && !CHARACTERS.some(hero => hero.id === auditHero)) {
     console.error('Unknown hero: ' + auditHero);
@@ -60,7 +72,7 @@ if (audit === 'items' || audit === 'starters') {
 const runs = Number(process.argv[2] ?? 96);
 const variant: Variant = process.argv[3] === 'pool' ? 'pool' : 'fixed';
 const selectedPolicy = process.argv[4] as MapPolicy | undefined;
-const policies = variant === 'pool' ? ['cautious' as const] : MAP_POLICIES.filter(policy => !selectedPolicy || selectedPolicy === policy);
+const policies = MAP_POLICIES.filter(policy => !selectedPolicy || selectedPolicy === policy);
 
 for (const hero of CHARACTERS.filter(hero => variant === 'fixed' || hero.id !== 'orden')) for (const policy of policies) {
   const reached = [0, 0, 0];
@@ -121,8 +133,6 @@ for (const hero of CHARACTERS.filter(hero => variant === 'fixed' || hero.id !== 
   const avg = (sum: number, count: number) => (sum / Math.max(1, count)).toFixed(1);
   const mix = [...roomMix].sort(([left], [right]) => left.localeCompare(right)).map(([kind, count]) => kind + ' ' + avg(count, runs)).join(', ');
   console.log(variant + ' ' + hero.id + ' ' + policy + ' — ' + wins + '/' + runs + ' wins, ' + avg(rounds, fights) + ' rounds/fight, ' + repeats + ' consecutive repeats');
-  if (variant === 'fixed') {
-    console.log('  Rooms per run — ' + mix + ' · ' + near + '/' + waves + ' waves with reachable chest, ' + avg(chestVisits, waves) + ' chests taken/wave');
-    console.log('  Boss entries — ' + reached.map((n, i) => (i + 1) + ' [' + n + ' reached, ' + avg(bossHp[i], n) + ' HP, ' + avg(bossGold[i], n) + ' gold]').join(' · '));
-  }
+  console.log('  Rooms per run — ' + mix + ' · ' + near + '/' + waves + ' waves with reachable chest, ' + avg(chestVisits, waves) + ' chests taken/wave');
+  console.log('  Boss entries — ' + reached.map((n, i) => (i + 1) + ' [' + n + ' reached, ' + avg(bossHp[i], n) + ' HP, ' + avg(bossGold[i], n) + ' gold]').join(' · '));
 }

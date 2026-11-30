@@ -35,11 +35,17 @@ The game itself reads this data: dice, items and characters come from `data/*.js
 
 Unsaved edits are kept in the browser, so closing the tab does not lose them. Locally, `npm run dev` serves the editor at `http://localhost:4177/editor/`.
 
-## Fixed Five campaign
+## Hex campaign
 
 Explore any hex adjacent to cleared territory. Ordinary rooms reveal at the frontier, while elites, campfires, shops, and active treasure are visible across the map. Exploring spends one turn. Bosses replace turns 16, 32, and 48. Three treasure chests appear before turns 5, 21, and 37 and expire at the next boss. Each chest grants gold and an unowned common or uncommon relic.
 
-The first two boss victories restore full HP, grant a rare relic, and offer a rare imprint before exploration resumes with harder encounters. The last boss ends the run. Fixed Five saves from the linear route are incompatible with the campaign.
+The first two boss victories restore full HP, grant a rare relic, and offer a rare imprint before exploration resumes with harder encounters. The last boss ends the run. The hex campaign starts a fresh run. Dice Pool keeps its previous linear-route save under a separate browser storage key.
+
+## Dice Pool
+
+Start with two copies of your hero’s five starter dice. Each combat turn draws five from the bag and gives you three rerolls. Drag any rolled die into a numbered slot or focus it and press **1–5**. Reroll locks placed dice into their slots. Commit fills any open slots and lets you play in any order. The slot markers show where enemy hazards will apply.
+
+Fight rewards offer a choice of two new dice or one imprint. Each die takes one permanent imprint. Camps offer a die transformation and removal alongside the usual rest and face upgrade. Removing a die keeps at least five in the bag.
 
 ## Orden
 
@@ -60,7 +66,7 @@ Start with 4 pips on Left, 3 on Mid, 2 on Top and Bottom, and 1 on Right and Rig
 | Frenzy | Estimate 55% of printed pips for a threshold, 1.5 pips per required stack for Spend, and 2.5 stacks' worth for All. |
 | Exhaust and Exert | Subtract 1.5 and 2 respectively for losing future uses. |
 
-`npm run balance -- starters [hero]` audits starter faces. `npm run balance -- items [hero]` shows face estimates, imprint budgets, and gain per roll. `npm run balance -- face <id> [pips]` scores an individual face. These estimates assume a deliberate player with opportunities to trigger combos.
+Dice Pool discoveries target about 5/4/3/3/1/1 estimated pips, with effects such as Anchor, Brace, and Bypass included in the budget. `npm run balance -- discoveries` audits their per-face and average values. `npm run balance -- starters [hero]` audits starter faces. `npm run balance -- items [hero]` shows face estimates, imprint budgets, and gain per roll. `npm run balance -- face <id> [pips]` scores an individual face. These estimates assume a deliberate player with opportunities to trigger combos.
 
 ## Enemy dice and hazards
 

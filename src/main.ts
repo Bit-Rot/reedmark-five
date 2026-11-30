@@ -30,7 +30,7 @@ const seeded = seedParam !== null && /^\d{1,10}$/.test(seedParam);
 const availableHeroes = CHARACTERS.filter(hero => variant === 'fixed' || hero.id !== 'orden');
 const characterParam = availableHeroes.find(c => c.id === requested.get('character'))?.id;
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-const saveKey = `reedmark:${variant}:v1`;
+const saveKey = variant === 'pool' ? 'reedmark:pool:v2' : 'reedmark:fixed:v1';
 const root = document.querySelector<HTMLElement>('#game')!;
 const stage = document.querySelector<HTMLElement>('#stage')!;
 const view = document.querySelector<HTMLElement>('#interface')!;
@@ -51,7 +51,7 @@ function load(): State {
       try { parsed = JSON.parse(raw); } catch { parsed = null; }
       const data = restoreSave(parsed, variant, linearFixture);
       if (data) return data;
-      if (variant === 'fixed' && !linearFixture) localStorage.removeItem(saveKey);
+      if (!linearFixture) localStorage.removeItem(saveKey);
     }
   } catch {
     // The game can run even when browser storage is unavailable.
@@ -542,6 +542,15 @@ function imprintCard(die: Die, action: 'imprint-die' | 'reward-die', label: stri
   return card;
 }
 
+function bossSpoilsBanner(): HTMLElement {
+  const relicId = state.bossSpoils?.relic;
+  const relic = relicId ? RELICS[relicId] : undefined;
+  return element('div', 'campaign-spoils',
+    relic ? element('strong', '', relic.name) : null,
+    relic ? element('span', 'shop-relic-effect', shopRelicIcon(relic), element('span', '', relic.description)) : null,
+    element('p', 'menu-note', 'Your HP is fully restored.'));
+}
+
 function fixedOfferSheet(): HTMLElement {
   const chosen = selectedUpgrade();
   if (chosen) return renderUpgradePicker(chosen);
@@ -552,13 +561,7 @@ function fixedOfferSheet(): HTMLElement {
   pane.classList.add('fixed-spoils');
   const earned = goldBanner();
   if (earned) pane.append(earned);
-  const relicId = bossReward ? state.bossSpoils?.relic : undefined;
-  if (relicId) {
-    const relic = RELICS[relicId];
-    pane.append(element('div', 'campaign-spoils', element('strong', '', relic.name),
-      element('span', 'shop-relic-effect', shopRelicIcon(relic), element('span', '', relic.description)),
-      element('p', 'menu-note', 'Your HP is fully restored.')));
-  }
+  if (bossReward) pane.append(bossSpoilsBanner());
   if (!state.offers.length) {
     pane.append(element('p', 'menu-note', 'No items available.'));
     return element('div', 'overlay', pane);
@@ -664,13 +667,15 @@ function renderOffers(): HTMLElement {
   if (!shopping && room.type !== 'event' && variant === 'fixed') return fixedOfferSheet();
   const chosen = selectedUpgrade();
   if (chosen) return renderUpgradePicker(chosen);
-  const title = offer ? describeOffer(offer) : room.type === 'battle' ? 'Spoils' : room.name;
+  const bossReward = !!state.map && room.type === 'battle' && room.rank === 'boss';
+  const title = offer ? describeOffer(offer) : bossReward ? 'Boss spoils' : room.type === 'battle' ? 'Spoils' : room.name;
   const pane = sheet(title, offer
     ? button('subtle', 'back', shopping ? 'Back to shop' : room.type === 'event' ? 'Back to event' : 'Back to rewards', 'Back')
-    : button('subtle', 'skip', 'Skip reward', 'Skip'));
-  const earned = offer ? null : goldBanner();
-  if (earned) pane.append(earned);
+    : button('subtle', 'skip', bossReward ? 'Return to map' : 'Skip reward', bossReward ? 'Continue' : 'Skip'));
   if (!offer) {
+    const earned = goldBanner();
+    if (earned) pane.append(earned);
+    if (bossReward) pane.append(bossSpoilsBanner());
     const dice = element('div', 'die-picker reward-owned-dice');
     for (const die of state.dice) {
       const pick = button(`picker tone-${DICE[die.template].tone}`, 'inspect-reward', `Inspect ${dieLabel(die.id)}`, dieNumber(die.id));
@@ -756,7 +761,7 @@ function renderSelect(): HTMLElement {
     return choice;
   });
   return element('div', 'overlay', element('section', 'sheet select',
-    element('h1', '', 'Choose your hero'), caption('Five dice to start'), element('div', 'character-list', ...choices)));
+    element('h1', '', 'Choose your hero'), caption(variant === 'pool' ? 'Ten dice in your starting bag' : 'Five dice to start'), element('div', 'character-list', ...choices)));
 }
 
 function renderMenu(): HTMLElement {
@@ -817,7 +822,7 @@ function positionWorld(): void {
 
 function render(animate: ReadonlySet<string> = new Set(), lead = 0): void {
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focus : null;
-  view.toggleAttribute('data-orden', !choosing && ordered());
+  view.toggleAttribute('data-formation', !choosing && ordered());
   closeInspection();
   tooltips.hide();
   if (choosing) {

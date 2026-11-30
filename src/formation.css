@@ -42,15 +42,15 @@
   .formation-cell-heading .hazard-chip, .formation-die-hazards .hazard-chip {
     border: 1px solid #aa6959; border-radius: 3px; background: #482e29; padding: 0 2px;
   }
-  [data-orden] .intents:empty { display: none; }
-  [data-orden] .enemy-actor .intent {
+  [data-formation] .intents:empty { display: none; }
+  [data-formation] .enemy-actor .intent {
     gap: 4px; padding: 3px 5px; border-color: #c0a883; background: #17252b;
   }
-  [data-orden] .enemy-actor .intent--hit {
+  [data-formation] .enemy-actor .intent--hit {
     border-color: #eea48e; background: #43261f;
   }
-  [data-orden] .enemy-actor .intent--hit .chip { color: #ffcfbd; }
-  [data-orden] .enemy-actor .intent--hazard {
+  [data-formation] .enemy-actor .intent--hit .chip { color: #ffcfbd; }
+  [data-formation] .enemy-actor .intent--hazard {
     border-color: #b17d9b; background: #3d2a3c;
   }
   .actor-hazard-target {
@@ -59,11 +59,11 @@
   @media (max-width: 500px) {
     .formation-cell-heading { gap: 2px; }
     .formation-rack .socket { height: 49px; }
-    [data-orden] .enemy-actor .intents {
+    [data-formation] .enemy-actor .intents {
       width: max-content; max-width: 92px; flex-wrap: wrap; justify-content: center;
     }
-    [data-orden] .enemy-actor .intent { gap: 2px; padding: 2px 3px; }
-    [data-orden] .enemy-actor .intent .chip { font-size: .68rem; }
+    [data-formation] .enemy-actor .intent { gap: 2px; padding: 2px 3px; }
+    [data-formation] .enemy-actor .intent .chip { font-size: .68rem; }
     .actor-hazard-target { padding-right: 2px; }
     .formation-cell-heading .chip { font-size: .7rem; }
     .formation-hint { font-size: .76rem; }

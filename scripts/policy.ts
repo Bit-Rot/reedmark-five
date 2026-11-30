@@ -72,6 +72,8 @@ export function takeReward(s: State, commands?: Command[]): void {
   const shopping = room.type === 'shop';
   const ordered = usesFormation(s);
   const scoreFace = ordered ? estimateFaceValue : weight;
+  const dice = new Map(s.dice.map(die => [die.id, strength(Object.values(facesFor(die)), scoreFace)]));
+  const bagAverage = [...dice.values()].reduce((sum, value) => sum + value, 0) / dice.size;
   for (const [index, offer] of s.offers.entries()) {
     const event = eventChoiceFor(s, index);
     const before = choices.length;
@@ -95,12 +97,16 @@ export function takeReward(s: State, commands?: Command[]): void {
         choices.push({ score: gain, index, id: dieId, slot });
       }
     } else if (offer.kind === 'add') {
-      choices.push({ score: strength(Object.values(DICE[offer.id].faces), scoreFace) - 3.5 - Math.max(0,s.dice.length - 10) * .5, index, id: undefined });
+      const value = strength(Object.values(DICE[offer.id].faces), scoreFace);
+      const score = (value - bagAverage) * dice.size / (dice.size + 1);
+      choices.push({ score, index, id: undefined });
     } else for (const die of offerTargets(s, offer)) {
-      const before = strength(Object.values(facesFor(die)), scoreFace);
+      const before = dice.get(die.id)!;
       const after = previewDie(s, offer, die);
+      const gain = after ? strength(Object.values(facesFor(after)), scoreFace) - before
+        : (bagAverage - before) * dice.size / (dice.size - 1);
       const bonus = room.type === 'battle' && room.rank === 'boss' ? .8 : 0;
-      choices.push({ score: (after ? strength(Object.values(facesFor(after)), scoreFace) - before : 4.9 - before) + bonus, index, id: die.id });
+      choices.push({ score: gain + bonus, index, id: die.id });
     }
     if (event) {
       const cost = (event.gold ?? 0) * .045 + (event.hp ?? 0) * (s.hp < 16 ? .23 : .11);

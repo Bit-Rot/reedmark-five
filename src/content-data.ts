@@ -18,6 +18,9 @@ if (!compiled.characters.length) {
 }
 
 export const DICE = compiled.dice;
+const starterDice = new Set(compiled.characters.flatMap(hero => hero.starterDice));
+/** Unassigned dice are discoveries for the Dice Pool campaign. */
+export const DISCOVERY_DICE = Object.keys(DICE).filter(id => !starterDice.has(id));
 
 /** Library image path of the data's blank face, used for exerted dice. */
 export const BLANK_IMAGE = DATA.faces.find(f => f.id === 'blank')?.image || undefined;

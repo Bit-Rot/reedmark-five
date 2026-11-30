@@ -435,5 +435,197 @@
     ],
     "notes": "",
     "tone": "olive"
+  },
+  {
+    "id": "die_pool_breakwater",
+    "name": "Breakwater",
+    "tone": "blue",
+    "faces": [
+      {
+        "face": "orden-brace-block",
+        "pips": 3
+      },
+      {
+        "face": "orden-anchor-block",
+        "pips": 2
+      },
+      {
+        "face": "dmg",
+        "pips": 3
+      },
+      {
+        "face": "orden-light-pair",
+        "pips": 2
+      },
+      {
+        "face": "block",
+        "pips": 1
+      },
+      {
+        "face": "block",
+        "pips": 1
+      }
+    ],
+    "notes": "Dice Pool discovery."
+  },
+  {
+    "id": "die_pool_channelblade",
+    "name": "Channelblade",
+    "tone": "rust",
+    "faces": [
+      {
+        "face": "orden-anchor-cut",
+        "pips": 3
+      },
+      {
+        "face": "orden-pivot-cut",
+        "pips": 2
+      },
+      {
+        "face": "dmg",
+        "pips": 3
+      },
+      {
+        "face": "block",
+        "pips": 3
+      },
+      {
+        "face": "dmg",
+        "pips": 1
+      },
+      {
+        "face": "block",
+        "pips": 1
+      }
+    ],
+    "notes": "Dice Pool discovery."
+  },
+  {
+    "id": "die_pool_fordguard",
+    "name": "Fordguard",
+    "tone": "jade",
+    "faces": [
+      {
+        "face": "orden-intercept",
+        "pips": 4
+      },
+      {
+        "face": "orden-pivot-block",
+        "pips": 2
+      },
+      {
+        "face": "dmg",
+        "pips": 3
+      },
+      {
+        "face": "block",
+        "pips": 3
+      },
+      {
+        "face": "block",
+        "pips": 1
+      },
+      {
+        "face": "dmg",
+        "pips": 1
+      }
+    ],
+    "notes": "Dice Pool discovery."
+  },
+  {
+    "id": "die_pool_relay",
+    "name": "Relay",
+    "tone": "sand",
+    "faces": [
+      {
+        "face": "orden-haste-cut",
+        "pips": 1
+      },
+      {
+        "face": "block",
+        "pips": 4
+      },
+      {
+        "face": "orden-light-pair",
+        "pips": 2
+      },
+      {
+        "face": "dmg",
+        "pips": 3
+      },
+      {
+        "face": "block",
+        "pips": 1
+      },
+      {
+        "face": "dmg",
+        "pips": 1
+      }
+    ],
+    "notes": "Dice Pool discovery."
+  },
+  {
+    "id": "die_pool_torch",
+    "name": "Torch",
+    "tone": "rust",
+    "faces": [
+      {
+        "face": "orden-kindle",
+        "pips": 4
+      },
+      {
+        "face": "dmg",
+        "pips": 4
+      },
+      {
+        "face": "block",
+        "pips": 3
+      },
+      {
+        "face": "orden-light-pair",
+        "pips": 2
+      },
+      {
+        "face": "dmg",
+        "pips": 1
+      },
+      {
+        "face": "block",
+        "pips": 1
+      }
+    ],
+    "notes": "Dice Pool discovery."
+  },
+  {
+    "id": "die_pool_hook",
+    "name": "Hook",
+    "tone": "olive",
+    "faces": [
+      {
+        "face": "orden-flank-cut",
+        "pips": 3
+      },
+      {
+        "face": "orden-pair-cut",
+        "pips": 2
+      },
+      {
+        "face": "block",
+        "pips": 3
+      },
+      {
+        "face": "dmg",
+        "pips": 3
+      },
+      {
+        "face": "block",
+        "pips": 1
+      },
+      {
+        "face": "dmg",
+        "pips": 1
+      }
+    ],
+    "notes": "Dice Pool discovery."
   }
 ]

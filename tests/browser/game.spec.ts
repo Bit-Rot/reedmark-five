@@ -223,6 +223,46 @@ for (const variant of ['fixed', 'pool'] as Variant[]) {
   });
 }
 
+test('Dice Pool opens the campaign and saves dice placed around slot hazards', async ({ page }) => {
+  const state = newCampaignRun('pool', 231, 'thief');
+  const open = frontier(state.map!);
+  const normal = state.map!.tiles.find(tile => tile.kind === 'normal' && open.has(tile.id))!;
+  expect(explore(state, normal.id)).toBe(true);
+  const combat = state.combat!;
+  const hazard = combat.intents.flatMap(intent => intent.hazards ?? []).find(hazard => 'position' in hazard)!;
+  expect(hazard).toBeDefined();
+  const position = (hazard.position + 1) % 5;
+  const cantrip = combat.rolls.find(roll => rollFace(state, roll).parts.some(part => part.kind === 'cantrip'))!;
+
+  await page.addInitScript(save => {
+    localStorage.setItem('reedmark:pool:v1', 'old linear save');
+    if (!localStorage.getItem('reedmark:pool:v2')) localStorage.setItem('reedmark:pool:v2', JSON.stringify(save));
+  }, newCampaignRun('pool', 231, 'thief'));
+  await page.goto('/?mode=pool');
+  await expect(page.getByRole('heading', { name: 'Explore Reedmark' })).toBeVisible();
+  await expect(page.locator('.campaign-hex')).toHaveCount(127);
+  await page.locator('button[data-tile="' + normal.id + '"]').click();
+  await expect(page.locator('.enemy-actor [data-action="enemy-die"]')).toHaveCount(combat.enemies.length);
+  await expect(page.locator('[data-socket="' + hazard.position + '"] .formation-hazard-button').first()).toBeVisible();
+  await expect(die(page, cantrip.dieId).locator('.cube-tag')).toContainText('Cantrip');
+
+  const socket = page.locator('[data-socket="' + position + '"]');
+  await die(page, cantrip.dieId).focus();
+  await page.keyboard.press(String(position + 1));
+  await expect(socket.locator(die(page, cantrip.dieId))).toBeVisible();
+  await action(page, 'reroll').click();
+  await expect(socket.locator(die(page, cantrip.dieId))).toHaveAttribute('aria-disabled', 'true');
+
+  await page.reload();
+  await expect(socket.locator(die(page, cantrip.dieId))).toHaveAttribute('aria-disabled', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('reedmark:pool:v1'))).toBe('old linear save');
+  await action(page, 'reroll').click();
+  await action(page, 'reroll').click();
+  await expect(action(page, 'commit')).toBeEnabled();
+  await action(page, 'commit').click();
+  await expect(action(page, 'end')).toBeVisible();
+});
+
 test('a fresh run asks for a hero and starts with that hero\'s dice', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));

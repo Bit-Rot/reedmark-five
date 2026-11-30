@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { BOSS_IDS, CAMPAIGN_FIGHTS, ENCOUNTER_POOLS, EVENTS, nextEncounter, nextEvent } from '../src/campaign-content.ts';
 import { BOSS_TURNS, CENTER, CHEST_TURNS, MOUNTAIN_COUNT, bossDue, createCampaign, distance, explorationDistance, frontier, neighbors, revealTreasureWave, visibleTile } from '../src/campaign-map.ts';
-import { ITEMS, RELICS } from '../src/content.ts';
+import { DISCOVERY_DICE, ITEMS, RELICS } from '../src/content.ts';
 import { advance, canTakeEventOffer, chooseOffer, commitRoll, currentRoom, endTurn, explore, isSave, newLinearRun, newRun, restoreSave, startBoss } from '../src/game.ts';
 import type { State } from '../src/model.ts';
 
@@ -77,14 +77,14 @@ test('a mountain stays impassable after exploring next to it and reloading', () 
   assert.equal(restored.map!.turn, 1);
 });
 
-test('a complete route uses 45 hexes, drops three waves, and fully heals after the first two bosses', () => {
-  const state = newRun('fixed', 231, 'moth');
+for (const variant of ['fixed', 'pool'] as const) test(variant + ' uses 45 hexes, drops three waves, and fully heals after the first two bosses', () => {
+  const state = newRun(variant, 231, 'moth');
   const map = state.map!;
   assert.equal(state.phase, 'map');
   assert.equal(explore(state, CENTER), false);
   for (let turn = 1; turn <= 48; turn++) {
     assert.equal(map.turn, turn - 1);
-    assert.equal(restoreSave(JSON.parse(JSON.stringify(state)), 'fixed')?.map?.turn, map.turn);
+    assert.equal(restoreSave(JSON.parse(JSON.stringify(state)), variant)?.map?.turn, map.turn);
     if (CHEST_TURNS.some(t => t === turn)) {
       const drops = map.tiles.filter(tile => tile.chest !== undefined);
       assert.equal(drops.length, 3);
@@ -114,7 +114,7 @@ test('a complete route uses 45 hexes, drops three waves, and fully heals after t
       assert(state.relics?.includes(state.bossSpoils!.relic!));
       assert.equal(state.offers[0].kind, 'item');
       if (state.offers[0].kind === 'item') assert.equal(ITEMS[state.offers[0].id].rarity, 'rare');
-      assert.equal(restoreSave(JSON.parse(JSON.stringify(state)), 'fixed')?.offers.length, 1);
+      assert.equal(restoreSave(JSON.parse(JSON.stringify(state)), variant)?.offers.length, 1);
       if (turn === 16) {
         assert(chooseOffer(state, 0, state.dice[0].id));
         assert(Object.keys(state.dice[0].imprints).length);
@@ -136,7 +136,38 @@ test('a complete route uses 45 hexes, drops three waves, and fully heals after t
   }
   assert.equal(map.tiles.filter(tile => tile.visited).length, 46);
   assert.equal(state.phase, 'victory');
-  assert.equal(isSave(JSON.parse(JSON.stringify(state)), 'fixed'), true);
+  assert.equal(isSave(JSON.parse(JSON.stringify(state)), variant), true);
+});
+
+test('Dice Pool rewards add discoveries and camps can transform or remove a die', () => {
+  const state = newRun('pool', 231);
+  const map = state.map!;
+  const fight = map.tiles.find(tile => tile.kind === 'normal' && frontier(map).has(tile.id))!;
+  assert(explore(state, fight.id));
+  const combat = state.combat!;
+  assert.equal(combat.rolls.length, 5);
+  assert.equal(combat.intents.length, combat.enemies.length);
+  assert(combat.intents.every(intent => intent.dieRoll));
+  assert.equal(restoreSave(JSON.parse(JSON.stringify(state)), 'pool')?.combat?.formation?.length, 5);
+  finishCombat(state);
+  const discoveries = state.offers.flatMap(offer => offer.kind === 'add' ? [offer.id] : []);
+  assert.equal(new Set(discoveries).size, 2);
+  assert(discoveries.every(id => DISCOVERY_DICE.includes(id)));
+  assert(chooseOffer(state, 0));
+  assert.equal(state.dice.length, 11);
+  const acquired = state.dice.at(-1)!;
+  assert.equal(acquired.template, discoveries[0]);
+
+  const tile = map.tiles.find(tile => frontier(map).has(tile.id))!;
+  tile.kind = 'camp';
+  assert(explore(state, tile.id));
+  assert.deepEqual(state.offers.map(offer => offer.kind), ['heal', 'upgrade', 'transform', 'remove']);
+  const restored = restoreSave(JSON.parse(JSON.stringify(state)), 'pool')!;
+  assert(chooseOffer(restored, 2, state.dice[0].id));
+  assert(DISCOVERY_DICE.includes(restored.dice[0].template));
+  assert.equal(restored.dice.length, 11);
+  assert(chooseOffer(state, 3, acquired.id));
+  assert.equal(state.dice.length, 10);
 });
 
 test('a chest wave uses only legal tiles when fewer than three fit', () => {
@@ -234,7 +265,8 @@ test('encounter and event bags have enough variety and use existing sprite asset
     for (const enemy of fight.enemies) assert(existsSync('src/art/' + enemy.sprite + '.webp'));
   }
   assert.equal(restoreSave(newLinearRun('fixed', 231), 'fixed'), null);
-  assert.equal(restoreSave(newRun('pool', 231), 'pool')?.phase, 'battle');
+  assert.equal(restoreSave(newLinearRun('pool', 231), 'pool'), null);
+  assert.equal(restoreSave(newRun('pool', 231), 'pool')?.phase, 'map');
   assert.deepEqual(newRun('fixed', 231), newRun('fixed', 231));
 });
 

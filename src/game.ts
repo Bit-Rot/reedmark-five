@@ -1,6 +1,6 @@
 import { rollEnemyIntents, validEnemyIntents } from './enemy-roll.ts';
 import { applyDirectHazard, applySlotAfterUse, faceHazard, intentHazards, painValue, playHazardDamage, slotHazards, slotLocked, slotPipPenalty } from './hazards.ts';
-import { BLANK_IMAGE, CAMP_UPGRADES, CHARACTERS, DICE, ITEMS, RELICS, ROOMS } from './content.ts';
+import { BLANK_IMAGE, CAMP_UPGRADES, CHARACTERS, DICE, DISCOVERY_DICE, ITEMS, RELICS, ROOMS } from './content.ts';
 import { BOSS_IDS, CAMPAIGN_FIGHTS, EVENTS, nextEncounter, nextEvent } from './campaign-content.ts';
 import { BOSS_TURNS, CENTER, RADIUS, TILE_TYPES, bossDue, createCampaign, cycleAt, distance, frontier, revealTreasureWave } from './campaign-map.ts';
 import type { EventChoice } from './campaign-content.ts';
@@ -15,12 +15,12 @@ export const BLANK_FACE: Face = { target: 'none', parts: [{ kind: 'blank', value
 const BLANK = BLANK_FACE;
 export const baseRerolls = (variant: Variant): number => variant === 'fixed' ? 2 : 3;
 export const usesFormation = (state: Pick<State, 'variant' | 'character'>): boolean =>
-  state.variant === 'fixed' && state.character === 'orden';
+  state.variant === 'pool' || state.character === 'orden';
 const SHOP_ROOM = ROOMS.findIndex(room => room.type === 'shop');
 const encounterIndex = (room: number) => room > SHOP_ROOM ? room - 1 : room;
-const DISCOVERIES = Object.keys(DICE).filter(id => {
+const LEGACY_DISCOVERIES = Object.keys(DICE).filter(id => {
   const heroes = CHARACTERS.filter(hero => hero.starterDice.includes(id));
-  return !heroes.length || heroes.some(hero => hero.id !== 'orden' && !hero.starterRelic);
+  return heroes.some(hero => hero.id !== 'orden' && !hero.starterRelic);
 });
 
 export const starterRelicFor = (state: Pick<State, 'character'>) =>
@@ -65,7 +65,6 @@ export function newLinearRun(variant: Variant, seed: number, character = CHARACT
 }
 
 export function newRun(variant: Variant, seed: number, character = CHARACTERS[0].id): State {
-  if (variant === 'pool') return newLinearRun(variant, seed, character);
   const state = initialState(variant, seed, character);
   state.version = 6;
   state.map = createCampaign(state.seed);
@@ -124,8 +123,8 @@ export function startBoss(state: State): boolean {
   return true;
 }
 
-export function restoreSave(data: unknown, variant: Variant, allowLinearFixed = false): State | null {
-  if (variant === 'fixed' && !allowLinearFixed && (!data || typeof data !== 'object' || !('version' in data) || data.version !== 6)) return null;
+export function restoreSave(data: unknown, variant: Variant, allowLinear = false): State | null {
+  if (!allowLinear && (!data || typeof data !== 'object' || !('version' in data) || data.version !== 6)) return null;
   if (data && typeof data === 'object' && 'version' in data && data.version === 4
     && 'room' in data && typeof data.room === 'number' && Number.isInteger(data.room)) {
     data = { ...data, version: 5, room: data.room >= SHOP_ROOM ? data.room + 1 : data.room };
@@ -153,7 +152,7 @@ export function isSave(data: unknown, variant: Variant): data is State {
   try {
     const validRoute = save.version === 5
       ? !save.map && Number.isInteger(save.room) && !!ROOMS[save.room] && save.phase !== 'map'
-      : save.version === 6 && save.variant === 'fixed' && validCampaignSave(save);
+      : save.version === 6 && validCampaignSave(save);
     return validRoute && Number.isInteger(save.gold) && save.gold >= 0 && Number.isInteger(save.lastGold) && save.variant === variant && CHARACTERS.some(c => c.id === save.character) && Number.isInteger(save.seed)
       && Number.isFinite(save.hp)
       && ['map', 'battle', 'reward', 'victory', 'defeat'].includes(save.phase)
@@ -241,7 +240,7 @@ function enterRoom(state: State): void {
     if (room.type === 'shop') {
       state.offers = shopStock(state);
     } else if (room.type === 'workshop' && state.variant === 'pool') {
-      state.offers = [{ kind: 'transform', id: discovery(state) }, { kind: 'remove' }];
+      state.offers = workshopOffers(state);
     } else if (room.type === 'event' && state.map?.active?.kind === 'event') {
       const active = state.map.active;
       for (const [index, choice] of EVENTS[active.id].choices.entries()) {
@@ -252,6 +251,7 @@ function enterRoom(state: State): void {
       }
     } else if (room.type === 'camp') {
       state.offers = [{ kind: 'heal' }, { kind: 'upgrade', ...CAMP_UPGRADES[pick(state, CAMP_UPGRADES.length)] }];
+      if (state.map && state.variant === 'pool') state.offers.push(...workshopOffers(state));
     } else if (room.type === 'workshop') {
       state.offers = itemOffers(state, 3);
     }
@@ -952,10 +952,15 @@ function shopStock(state: State): Offer[] {
 }
 
 function discovery(state: State, exclude = ''): string {
-  const hero = CHARACTERS.find(c => c.id === state.character);
-  const available = hero?.starterRelic ? new Set([...DISCOVERIES, ...hero.starterDice]) : DISCOVERIES;
-  const choices = [...available].filter(id => id !== exclude);
+  const preferred = state.map ? DISCOVERY_DICE.filter(id => id !== exclude) : [];
+  if (preferred.length) return preferred[pick(state, preferred.length)];
+  const hero = CHARACTERS.find(c => c.id === state.character)!;
+  const choices = [...new Set([...LEGACY_DISCOVERIES, ...hero.starterDice])].filter(id => id !== exclude);
   return choices[pick(state, choices.length)];
+}
+
+function workshopOffers(state: State): Offer[] {
+  return [{ kind: 'transform', id: discovery(state) }, { kind: 'remove' }];
 }
 
 /** Gold ranges by encounter rank. */
