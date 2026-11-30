@@ -64,8 +64,9 @@ test('narrow touch layout supports holding and targeting dice without hover tool
   const attacker = pool.combat!.rolls.find(roll => rollFace(pool, roll).target === 'enemy')!.dieId;
   await page.goto('/?route=linear&mode=pool&seed=231');
   await page.getByRole('button', { name: 'View dice bag' }).tap();
-  await expect(page.locator('[data-action="inspect"]')).toHaveCount(10);
-  await expect(page.getByText('5 remaining')).toBeVisible();
+  await expect(page.locator('[data-action="inspect"]')).toHaveCount(5);
+  await expect(page.getByText('0 remaining')).toBeVisible();
+  await expect(page.locator('.placement-detail [data-slot="far"]')).toHaveAttribute('aria-label', /Blank/);
   await page.getByRole('button', { name: 'Close dice' }).tap();
   const tooltip = page.getByRole('tooltip');
   await die(page, attacker).tap();
@@ -232,7 +233,7 @@ test('Dice Pool opens the campaign and saves dice placed around slot hazards', a
   const hazard = combat.intents.flatMap(intent => intent.hazards ?? []).find(hazard => 'position' in hazard)!;
   expect(hazard).toBeDefined();
   const position = (hazard.position + 1) % 5;
-  const cantrip = combat.rolls.find(roll => rollFace(state, roll).parts.some(part => part.kind === 'cantrip'))!;
+  const attack = combat.rolls.find(roll => rollFace(state, roll).target === 'enemy')!;
 
   await page.addInitScript(save => {
     localStorage.setItem('reedmark:pool:v1', 'old linear save');
@@ -244,17 +245,17 @@ test('Dice Pool opens the campaign and saves dice placed around slot hazards', a
   await page.locator('button[data-tile="' + normal.id + '"]').click();
   await expect(page.locator('.enemy-actor [data-action="enemy-die"]')).toHaveCount(combat.enemies.length);
   await expect(page.locator('[data-socket="' + hazard.position + '"] .formation-hazard-button').first()).toBeVisible();
-  await expect(die(page, cantrip.dieId).locator('.cube-tag')).toContainText('Cantrip');
+  await expect(die(page, attack.dieId).locator('.cube-tag')).toContainText('Damage');
 
   const socket = page.locator('[data-socket="' + position + '"]');
-  await die(page, cantrip.dieId).focus();
+  await die(page, attack.dieId).focus();
   await page.keyboard.press(String(position + 1));
-  await expect(socket.locator(die(page, cantrip.dieId))).toBeVisible();
+  await expect(socket.locator(die(page, attack.dieId))).toBeVisible();
   await action(page, 'reroll').click();
-  await expect(socket.locator(die(page, cantrip.dieId))).toHaveAttribute('aria-disabled', 'true');
+  await expect(socket.locator(die(page, attack.dieId))).toHaveAttribute('aria-disabled', 'true');
 
   await page.reload();
-  await expect(socket.locator(die(page, cantrip.dieId))).toHaveAttribute('aria-disabled', 'true');
+  await expect(socket.locator(die(page, attack.dieId))).toHaveAttribute('aria-disabled', 'true');
   expect(await page.evaluate(() => localStorage.getItem('reedmark:pool:v1'))).toBe('old linear save');
   await action(page, 'reroll').click();
   await action(page, 'reroll').click();

@@ -18,7 +18,8 @@ if (!compiled.characters.length) {
 }
 
 export const DICE = compiled.dice;
-const starterDice = new Set(compiled.characters.flatMap(hero => hero.starterDice));
+export const POOL_STARTER_DICE = ['die_pool_sword', 'die_pool_sword', 'die_pool_shield', 'die_pool_shield', 'die_pool_sidearm'] as const;
+const starterDice = new Set([...POOL_STARTER_DICE, ...compiled.characters.flatMap(hero => hero.starterDice)]);
 /** Unassigned dice are discoveries for the Dice Pool campaign. */
 export const DISCOVERY_DICE = Object.keys(DICE).filter(id => !starterDice.has(id));
 

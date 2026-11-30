@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DATA, DICE, ITEMS, RELICS, ROOMS } from '../src/content.ts';
-import { actionPreview, advance, canPlay, chooseOffer, commitRoll, endTurn, faceFor, incoming, newLinearRun as newRun, offerTargets, play, reroll, restoreSave, setHold } from '../src/game.ts';
+import { DATA, DICE, DISCOVERY_DICE, ITEMS, RELICS, ROOMS } from '../src/content.ts';
+import { actionPreview, advance, canPlay, chooseOffer, commitRoll, endTurn, faceFor, facesFor, incoming, newLinearRun as newRun, newRun as newCampaignRun, offerTargets, play, reroll, restoreSave, setHold } from '../src/game.ts';
 
 test('fixed rolls five, holds through two rerolls, and commits once', () => {
   const s = newRun('fixed', 231);
@@ -19,6 +19,26 @@ test('fixed rolls five, holds through two rerolls, and commits once', () => {
   assert(c.rolls.every(roll => roll.held));
   assert.equal(setHold(s, first.dieId, false), false);
   assert.equal(commitRoll(s), false);
+});
+
+test('Dice Pool starts every hero with five basic dice and only a rightmost blank on each', () => {
+  for (const hero of ['barbarian', 'thief', 'moth']) {
+    const state = newCampaignRun('pool', 231, hero);
+    assert.equal(state.dice.length, 5);
+    assert.equal(state.nextDie, 5);
+    assert.deepEqual(offerTargets(state, { kind: 'remove' }), []);
+    for (const die of state.dice) {
+      assert(!DISCOVERY_DICE.includes(die.template));
+      const { far, ...usable } = facesFor(die);
+      assert.deepEqual(far.parts, [{ kind: 'blank', value: 0 }]);
+      assert.equal(far.target, 'none');
+      for (const face of Object.values(usable)) {
+        assert.equal(face.parts.length, 1);
+        assert(face.parts[0].kind === 'hit' || face.parts[0].kind === 'guard');
+        assert(face.parts[0].value > 0);
+      }
+    }
+  }
 });
 
 test('Dice Pool still starts each turn with three rerolls', () => {
@@ -110,25 +130,26 @@ test('pool imprints are single-use and persist through transformation', () => {
   assert.equal(faceFor(s.dice[0], 'bottom'), ITEMS.sea.edits.bottom);
 });
 
-test('pool consumes all ten before a refill and draws unique dice after an odd-sized pool edit', () => {
+test('Pool redraws all five starters and uses every die before refilling an expanded bag', () => {
   const s = newRun('pool', 462);
   s.hp = 1000;
-  assert.equal(s.dice.length, 10);
   const first = new Set(s.combat!.rolls.map(roll => roll.dieId));
-  commitRoll(s);
-  endTurn(s);
-  assert(s.combat!.rolls.every(roll => !first.has(roll.dieId)));
+  assert.equal(first.size, 5);
   assert.equal(s.combat!.bag.length, 0);
+  assert(commitRoll(s) && endTurn(s));
+  assert.deepEqual(new Set(s.combat!.rolls.map(roll => roll.dieId)), first);
+
   s.phase = 'reward';
-  s.offers = [{ kind: 'remove' }];
-  assert(chooseOffer(s, 0, 'd1'));
-  assert.equal(s.dice.length, 9);
+  s.offers = [{ kind: 'add', id: DISCOVERY_DICE[0] }];
+  assert(chooseOffer(s, 0));
+  assert.equal(s.dice.length, 6);
   for (let i = 0; i < 10; i++) {
-    const ids = s.combat!.rolls.map(roll => roll.dieId);
+    const combat = s.combat!;
+    const ids = combat.rolls.map(roll => roll.dieId);
+    const undrawn = [...combat.bag];
     assert.equal(new Set(ids).size, 5);
-    assert(!ids.includes('d1'));
-    commitRoll(s);
-    endTurn(s);
+    assert(commitRoll(s) && endTurn(s));
+    assert(undrawn.every(id => combat.rolls.some(roll => roll.dieId === id)));
   }
 });
 

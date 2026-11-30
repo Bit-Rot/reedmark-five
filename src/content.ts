@@ -18,7 +18,7 @@ export const CAMP_UPGRADES: readonly { keyword: string; x?: number }[] = [
   { keyword: 'cleave' },
 ];
 
-export { BLANK_IMAGE, CHARACTERS, DATA, DATA_ISSUES, DICE, DISCOVERY_DICE, FACE_IMAGE_PATHS, ITEMS, RELICS } from './content-data.ts';
+export { BLANK_IMAGE, CHARACTERS, DATA, DATA_ISSUES, DICE, DISCOVERY_DICE, FACE_IMAGE_PATHS, ITEMS, POOL_STARTER_DICE, RELICS } from './content-data.ts';
 
 const H = (n: number): IntentFace => ['hit', n];
 const G = (n: number): IntentFace => ['guard', n];

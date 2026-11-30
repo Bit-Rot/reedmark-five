@@ -154,7 +154,7 @@ test('Dice Pool rewards add discoveries and camps can transform or remove a die'
   assert.equal(new Set(discoveries).size, 2);
   assert(discoveries.every(id => DISCOVERY_DICE.includes(id)));
   assert(chooseOffer(state, 0));
-  assert.equal(state.dice.length, 11);
+  assert.equal(state.dice.length, 6);
   const acquired = state.dice.at(-1)!;
   assert.equal(acquired.template, discoveries[0]);
 
@@ -165,9 +165,9 @@ test('Dice Pool rewards add discoveries and camps can transform or remove a die'
   const restored = restoreSave(JSON.parse(JSON.stringify(state)), 'pool')!;
   assert(chooseOffer(restored, 2, state.dice[0].id));
   assert(DISCOVERY_DICE.includes(restored.dice[0].template));
-  assert.equal(restored.dice.length, 11);
+  assert.equal(restored.dice.length, 6);
   assert(chooseOffer(state, 3, acquired.id));
-  assert.equal(state.dice.length, 10);
+  assert.equal(state.dice.length, 5);
 });
 
 test('a chest wave uses only legal tiles when fewer than three fit', () => {

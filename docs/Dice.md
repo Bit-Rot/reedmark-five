@@ -33,6 +33,9 @@ The below chart describes which face corresponds to which position in a die's "t
 | `die_orden_guard`       | `block` 4             | `block` 3              | `block` 2               | `dmg` 2              | `block` 1 | `dmg` 1   |
 | `die_orden_shield`      | `block` 4             | `block` 3              | `dmg` 2                 | `block` 2            | `block` 1 | `block` 1 |
 | `die_orden_signal`      | `dmg` 4               | `block` 3              | `orden-signal-anchor` 1 | `block` 2            | `block` 1 | `dmg` 1   |
+| `die_pool_sword`        | `dmg` 4               | `dmg` 3                | `dmg` 2                 | `dmg` 2              | `block` 1 | `blank`   |
+| `die_pool_shield`       | `block` 4             | `block` 3              | `block` 2               | `block` 2            | `dmg` 1   | `blank`   |
+| `die_pool_sidearm`      | `dmg` 4               | `block` 3              | `dmg` 2                 | `block` 2            | `dmg` 1   | `blank`   |
 | `die_pool_breakwater`   | `orden-brace-block` 3 | `orden-anchor-block` 2 | `dmg` 3                 | `orden-light-pair` 2 | `block` 1 | `block` 1 |
 | `die_pool_channelblade` | `orden-anchor-cut` 3  | `orden-pivot-cut` 2    | `dmg` 3                 | `block` 3            | `dmg` 1   | `block` 1 |
 | `die_pool_fordguard`    | `orden-intercept` 4   | `orden-pivot-block` 2  | `dmg` 3                 | `block` 3            | `block` 1 | `dmg` 1   |

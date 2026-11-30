@@ -54,7 +54,7 @@ test('each character starts with its own five dice, and saves remember the chara
   assert.deepEqual(b.dice.map(d => d.template), ['die_sword', 'die_sword', 'die_shield', 'die_shield', 'die_hammer']);
   assert.deepEqual(t.dice.map(d => d.template), ['die_dagger', 'die_dagger', 'die_dodge', 'die_dodge', 'die_kris']);
   assert.equal(t.character, 'thief');
-  assert.equal(newRun('pool', 231, 'thief').dice.length, 10);
+  assert.equal(newRun('pool', 231, 'thief').dice.length, 5);
   assert(Object.values(DICE).every(d => d.name));
 });
 

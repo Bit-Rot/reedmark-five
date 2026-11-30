@@ -1,5 +1,5 @@
 import { compileFace } from '../src/data/runtime.ts';
-import { CHARACTERS, DATA, DICE, DISCOVERY_DICE, ITEMS } from '../src/content.ts';
+import { CHARACTERS, DATA, DICE, DISCOVERY_DICE, ITEMS, POOL_STARTER_DICE } from '../src/content.ts';
 import { bossDue, explorationDistance } from '../src/campaign-map.ts';
 import { currentRoom, newRun } from '../src/game.ts';
 import { SLOTS } from '../src/model.ts';
@@ -41,7 +41,8 @@ if (audit === 'discoveries') {
   process.exit(0);
 }
 if (audit === 'items' || audit === 'starters') {
-  if (auditHero && !(audit === 'items' && auditHero === 'shared') && !CHARACTERS.some(hero => hero.id === auditHero)) {
+  const pool = audit === 'starters' && auditHero === 'pool';
+  if (auditHero && !pool && !(audit === 'items' && auditHero === 'shared') && !CHARACTERS.some(hero => hero.id === auditHero)) {
     console.error('Unknown hero: ' + auditHero);
     process.exit(1);
   }
@@ -59,12 +60,16 @@ if (audit === 'items' || audit === 'starters') {
       };
     }));
   } else {
-    console.table(CHARACTERS.filter(hero => !auditHero || hero.id === auditHero).flatMap(hero =>
-      hero.starterDice.map(id => ({
-        Hero: hero.name,
-        Die: DICE[id].name,
-        ...Object.fromEntries(SLOTS.map(slot => [slot, estimateFaceValue(DICE[id].faces[slot]).toFixed(1) + ' (' + STARTER_PIPS[slot] + ')'])),
-      }))));
+    const kits = pool ? [{ name: 'Dice Pool', starterDice: POOL_STARTER_DICE }]
+      : CHARACTERS.filter(hero => !auditHero || hero.id === auditHero);
+    console.table(kits.flatMap(kit => kit.starterDice.map(id => ({
+      Hero: kit.name,
+      Die: DICE[id].name,
+      ...Object.fromEntries(SLOTS.map(slot => {
+        const target = pool && slot === 'far' ? 0 : STARTER_PIPS[slot];
+        return [slot, estimateFaceValue(DICE[id].faces[slot]).toFixed(1) + ' (' + target + ')'];
+      })),
+    }))));
   }
   process.exit(0);
 }

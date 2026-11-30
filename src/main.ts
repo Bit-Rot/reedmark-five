@@ -761,7 +761,7 @@ function renderSelect(): HTMLElement {
     return choice;
   });
   return element('div', 'overlay', element('section', 'sheet select',
-    element('h1', '', 'Choose your hero'), caption(variant === 'pool' ? 'Ten dice in your starting bag' : 'Five dice to start'), element('div', 'character-list', ...choices)));
+    element('h1', '', 'Choose your hero'), caption('Five dice to start'), element('div', 'character-list', ...choices)));
 }
 
 function renderMenu(): HTMLElement {

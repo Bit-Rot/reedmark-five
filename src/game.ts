@@ -1,6 +1,6 @@
 import { rollEnemyIntents, validEnemyIntents } from './enemy-roll.ts';
 import { applyDirectHazard, applySlotAfterUse, faceHazard, intentHazards, painValue, playHazardDamage, slotHazards, slotLocked, slotPipPenalty } from './hazards.ts';
-import { BLANK_IMAGE, CAMP_UPGRADES, CHARACTERS, DICE, DISCOVERY_DICE, ITEMS, RELICS, ROOMS } from './content.ts';
+import { BLANK_IMAGE, CAMP_UPGRADES, CHARACTERS, DICE, DISCOVERY_DICE, ITEMS, POOL_STARTER_DICE, RELICS, ROOMS } from './content.ts';
 import { BOSS_IDS, CAMPAIGN_FIGHTS, EVENTS, nextEncounter, nextEvent } from './campaign-content.ts';
 import { BOSS_TURNS, CENTER, RADIUS, TILE_TYPES, bossDue, createCampaign, cycleAt, distance, frontier, revealTreasureWave } from './campaign-map.ts';
 import type { EventChoice } from './campaign-content.ts';
@@ -48,8 +48,7 @@ const newDie = (template: string, index: number): Die => ({ id: `d${index}`, tem
 
 function initialState(variant: Variant, seed: number, character: string): State {
   const hero = CHARACTERS.find(c => c.id === character && (variant === 'fixed' || c.id !== 'orden')) ?? CHARACTERS[0];
-  // Dice Pool starts with ten dice: the character's five, twice.
-  const ids = variant === 'fixed' ? hero.starterDice : [...hero.starterDice, ...hero.starterDice];
+  const ids = variant === 'fixed' ? hero.starterDice : POOL_STARTER_DICE;
   const state: State = {
     version: 5, character: hero.id, variant, seed: seed >>> 0, rng: (seed ^ 0x6bdc) >>> 0, combatRng: 0,
     room: 0, hp: 44, maxHp: 44, gold: 0, lastGold: 0, nextDie: ids.length, dice: ids.map(newDie), phase: 'battle',

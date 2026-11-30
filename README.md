@@ -3,7 +3,7 @@
 Two solo dice-battler prototypes using the same battlefield.
 
 - [Fixed Five](https://bit-rot.github.io/reedmark-five/) keeps five dice throughout a run. Items permanently imprint specific faces, replacing older imprints only where they overlap. New runs use a seeded radius-six hex map.
-- [Dice Pool](https://bit-rot.github.io/reedmark-pool/) starts with ten dice, cycles five at a time, and supports adding, removing, and transforming dice. Each die has one permanent imprint.
+- [Dice Pool](https://bit-rot.github.io/reedmark-pool/) starts with five dice, draws five at a time, and supports adding, removing, and transforming dice. Each die has one permanent imprint.
 
 ## Development
 
@@ -43,7 +43,7 @@ The first two boss victories restore full HP, grant a rare relic, and offer a ra
 
 ## Dice Pool
 
-Start with two copies of your hero’s five starter dice. Each combat turn draws five from the bag and gives you three rerolls. Drag any rolled die into a numbered slot or focus it and press **1–5**. Reroll locks placed dice into their slots. Commit fills any open slots and lets you play in any order. The slot markers show where enemy hazards will apply.
+Every hero starts with two Swords, two Shields, and one Sidearm. Their Damage and Block faces have pip values of 4, 3, 2, 2, and 1. Each die has a blank rightmost face. Each combat turn draws five from the bag and gives you three rerolls. Drag any rolled die into a numbered slot or focus it and press **1–5**. Reroll locks placed dice into their slots. Commit fills any open slots and lets you play in any order. The slot markers show where enemy hazards will apply.
 
 Fight rewards offer a choice of two new dice or one imprint. Each die takes one permanent imprint. Camps offer a die transformation and removal alongside the usual rest and face upgrade. Removing a die keeps at least five in the bag.
 
@@ -66,7 +66,7 @@ Start with 4 pips on Left, 3 on Mid, 2 on Top and Bottom, and 1 on Right and Rig
 | Frenzy | Estimate 55% of printed pips for a threshold, 1.5 pips per required stack for Spend, and 2.5 stacks' worth for All. |
 | Exhaust and Exert | Subtract 1.5 and 2 respectively for losing future uses. |
 
-Dice Pool discoveries target about 5/4/3/3/1/1 estimated pips, with effects such as Anchor, Brace, and Bypass included in the budget. `npm run balance -- discoveries` audits their per-face and average values. `npm run balance -- starters [hero]` audits starter faces. `npm run balance -- items [hero]` shows face estimates, imprint budgets, and gain per roll. `npm run balance -- face <id> [pips]` scores an individual face. These estimates assume a deliberate player with opportunities to trigger combos.
+Dice Pool discoveries target about 5/4/3/3/1/1 estimated pips, with effects such as Anchor, Brace, and Bypass included in the budget. `npm run balance -- discoveries` audits their per-face and average values. `npm run balance -- starters [hero|pool]` audits starter faces. `npm run balance -- items [hero]` shows face estimates, imprint budgets, and gain per roll. `npm run balance -- face <id> [pips]` scores an individual face. These estimates assume a deliberate player with opportunities to trigger combos.
 
 ## Enemy dice and hazards
 
