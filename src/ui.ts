@@ -128,7 +128,7 @@ export function faceNet(die: Die, result?: Die, interactive = false, battle?: St
   grid.setAttribute('aria-label', 'Die faces');
   for (const slot of SLOTS) {
     const before = battle ? combatFaceFor(battle, die, slot) : faceFor(die, slot);
-    const after = result ? faceFor(result, slot) : before;
+    const after = result ? (battle ? combatFaceFor(battle, result, slot) : faceFor(result, slot)) : before;
     const changed = !!result && JSON.stringify(before) !== JSON.stringify(after);
     const tile = element('span', `net-tile net-tile--${slot}${changed ? ' is-changed' : ''}`, faceEmblem(after));
     tile.dataset.slot = slot;

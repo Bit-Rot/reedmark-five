@@ -32,6 +32,12 @@ export function estimateFaceValue(face: Face): number {
       case 'vulnerable': return pips * 2 * extraTargets;
       case 'boost': return pips * .85;
       case 'ward': return pips * .8;
+      case 'rerollGain': return pips * 1.5;
+      case 'gearPain': return -primary;
+      case 'sticky': return -1;
+      case 'decay': return -.75;
+      case 'doubleUse': return primary;
+      case 'fightBoost': return pips * 2;
       case 'haste': return 3.5;
       case 'brace': return pips * 1.1;
       case 'neighborPair': return pips * .8;
@@ -62,6 +68,7 @@ export function estimateFaceValue(face: Face): number {
       case 'trio': return primary * .3;
       case 'petrified':
       case 'blank': return 0;
+      default: return 0; // Equipment-only modifiers are evaluated in the context of their dice and loadout.
     }
   }
   return Math.max(0, face.parts.reduce((sum, part) => sum + value(part), (face.salvage ?? 0) * .35));

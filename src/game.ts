@@ -6,6 +6,9 @@ import { BOSS_TURNS, CENTER, RADIUS, TILE_TYPES, bossDue, createCampaign, cycleA
 import type { EventChoice } from './campaign-content.ts';
 import { addKeywordToFace } from './data/runtime.ts';
 import { positionFace } from './formation.ts';
+import { linkFacePips } from './pool-dice.ts';
+import { EQUIPMENT } from './pool-equipment-data.ts';
+import { OPPOSITE, changeEquipmentPips, equippedFaces, equipmentFor, equipmentKeyword, equipmentPassives, hasEffect, ownedEquipment, pipPart, replaceEquipmentFace, temporaryEquipmentFace, validEquipmentSave } from './pool-equipment.ts';
 import { FORMATION_SIZE, SEQUENCE_KEYWORDS, SLOTS, matchMultiplier } from './model.ts';
 import { afterRelicFace, claimTurnRelic, commitRelics, compassTarget, endRelicTurn, relicPips, relicsOnHpDamage, startRelicTurn } from './relics.ts';
 import type { Combat, CombatRewards, CopiedFace, Die, Encounter, Enemy, Face, FaceCopyOffer, Intent, Offer, Part, Rarity, Roll, Room, Slot, State, Target, Variant } from './model.ts';
@@ -14,7 +17,7 @@ import type { Combat, CombatRewards, CopiedFace, Die, Encounter, Enemy, Face, Fa
 export const BLANK_FACE: Face = { target: 'none', parts: [{ kind: 'blank', value: 0 }], ...(BLANK_IMAGE ? { image: BLANK_IMAGE } : {}) };
 const BLANK = BLANK_FACE;
 export const CAMP_HEAL = 10;
-export const baseRerolls = (variant: Variant): number => variant === 'fixed' ? 2 : 3;
+export const baseRerolls = (_variant: Variant): number => 2;
 export const usesFormation = (state: Pick<State, 'variant' | 'character'>): boolean =>
   state.variant === 'pool' || state.character === 'orden';
 const SHOP_ROOM = ROOMS.findIndex(room => room.type === 'shop');
@@ -132,7 +135,7 @@ export function restoreSave(data: unknown, variant: Variant, allowLinear = false
   if (!isSave(data, variant)) return null;
   let state = data;
   const combat = state.combat;
-  if (variant === 'fixed' && state.phase === 'battle' && combat) {
+  if (state.phase === 'battle' && combat) {
     const limit = baseRerolls(variant);
     const previousLimit = combat.baseRerolls ?? 3;
     if (previousLimit !== limit) {
@@ -184,6 +187,7 @@ export function isSave(data: unknown, variant: Variant): data is State {
           && SLOTS.includes(face.slot) && (!face.item || ITEMS[face.item]?.edits[face.slot])
           && (face.upgrades === undefined || Array.isArray(face.upgrades))))
       && (variant === 'fixed' || save.character !== 'orden')
+      && validEquipmentSave(save)
       && Array.isArray(save.offers)
       && (save.poolShop === undefined || (variant === 'pool'
         && Number.isInteger(save.poolShop.removals) && save.poolShop.removals >= 0
@@ -200,11 +204,15 @@ export function isSave(data: unknown, variant: Variant): data is State {
 
 function validCombatRewards(state: State): boolean {
   const rewards = state.combatRewards;
-  if (state.phase !== 'reward' || currentRoom(state).type !== 'battle'
+  const room = currentRoom(state);
+  if (state.phase !== 'reward' || room.type !== 'battle'
     || !rewards || typeof rewards !== 'object' || Array.isArray(rewards)) return false;
   return (rewards.gold === undefined || (Number.isInteger(rewards.gold) && rewards.gold > 0))
     && (rewards.relic === undefined || (RELICS[rewards.relic]?.rarity === 'rare'
       && !state.relics?.includes(rewards.relic)))
+    && (rewards.equipment === undefined || (state.variant === 'pool'
+      && room.rank === 'elite'
+      && typeof rewards.equipment === 'string' && !!equipmentFor(rewards.equipment) && !ownedEquipment(state).includes(rewards.equipment)))
     && state.offers.every(offer => state.variant === 'pool'
       ? offer.kind === 'add' && !!DICE[offer.id]
       : offer.kind === 'item' && !!ITEMS[offer.id]);
@@ -311,11 +319,23 @@ function startTurn(state: State, room: Encounter, combat: Combat): void {
   combat.previous = null;
   delete combat.sequence;
   delete combat.selfDamageTaken;
+  delete combat.faceTurn;
   combat.phase = 'roll';
-  combat.rerolls = baseRerolls(state.variant);
-  if (state.variant === 'fixed') combat.baseRerolls = combat.rerolls;
+  const passives = equipmentPassives(state);
+  const carriedRerolls = combat.equipment?.carriedRerolls ?? 0;
+  if (combat.equipment) {
+    combat.equipment.lastTurnUsed = combat.equipment.usedThisTurn;
+    delete combat.equipment.usedThisTurn;
+    delete combat.equipment.uses;
+    delete combat.equipment.previousKeywords;
+    delete combat.equipment.duplicate;
+    delete combat.equipment.lead;
+    delete combat.equipment.carriedRerolls;
+  }
+  combat.rerolls = baseRerolls(state.variant) + passives.extraRerolls + carriedRerolls;
+  combat.baseRerolls = baseRerolls(state.variant);
   if (usesFormation(state)) combat.formation = Array.from({ length: FORMATION_SIZE }, () => null);
-  combat.guard = combat.ward;
+  combat.guard = (passives.keepBlock ? combat.guard : 0) + combat.ward + passives.startBlock;
   combat.ward = 0;
   startRelicTurn(state, combat);
   combat.rolls = drawDice(state, combat).map(dieId => ({
@@ -330,8 +350,8 @@ function finishIfCleared(state: State, combat: Combat): void {
 }
 
 function describe(face: Face): string {
-  const names: Record<string, string> = { hit: 'damage', guard: 'block', seep: 'poison', vulnerable: 'vulnerable', weak: 'weak', burn: 'enemy Burn', selfBurn: 'self Burn', heal: 'healing' };
-  return face.parts.filter(part => names[part.kind]).map(part => `${part.value} ${names[part.kind]}`).join(', ');
+  const names: Record<string, string> = { hit: 'damage', guard: 'block', seep: 'poison', vulnerable: 'vulnerable', weak: 'weak', burn: 'enemy Burn', selfBurn: 'self Burn', heal: 'healing', rerollGain: 'reroll', selfHit: 'self damage' };
+  return face.parts.flatMap(part => names[part.kind] ? [`${part.value} ${names[part.kind]}`] : part.kind === 'dodge' ? ['Dodge'] : []).join(', ');
 }
 
 /** Cantrips fire when they land face-up: random target, the die stays usable and can still be rerolled. */
@@ -339,32 +359,44 @@ function fireCantrips(state: State, combat: Combat, rolls: Roll[]): void {
   combat.events = [];
   for (const roll of rolls) {
     const face = rollFace(state, roll, { automatic: true });
-    if (!face.parts.some(part => part.kind === 'cantrip')) continue;
+    if (!face.parts.some(part => part.kind === 'cantrip') || roll.used) continue;
     const corruption = face.parts.find(part => part.kind === 'selfDamage');
     if (corruption) {
       combat.events.push(`Corrupted cantrip: ${corruption.value} self damage`);
       if (damageSelf(state, combat, corruption.value)) break;
       continue;
     }
-    const parts = face.parts.filter(part => part.kind !== 'exert' && part.kind !== 'cantrip');
+    const parts = effectiveParts(face, 0).filter(part => part.kind !== 'exert' && part.kind !== 'cantrip');
     let enemy: Enemy | undefined;
     if (face.target === 'enemy') {
       const alive = combat.enemies.filter(e => e.hp > 0);
       if (!alive.length) continue;
-      enemy = alive[pick(state, alive.length, 'combatRng')];
+      const eligible = alive.filter(target => equipmentTargetAllows(state, parts, target));
+      if (!eligible.length) continue;
+      enemy = eligible[pick(state, eligible.length, 'combatRng')];
     } else if (face.target === 'all') {
-      if (combat.enemies.every(e => e.hp <= 0)) continue;
+      if (!combat.enemies.some(enemy => enemy.hp > 0 && equipmentTargetAllows(state, parts, enemy))) continue;
       applyToAll(state, roll, parts);
-      combat.events.push(`Cantrip: ${describe(face)} on all enemies`);
-      continue;
     } else if (face.target !== 'self') continue;
-    applyParts(state, roll, parts, enemy, undefined);
-    combat.events.push(`Cantrip: ${describe(face)}${enemy ? ` on ${enemy.name}` : ''}`);
+    if (face.target !== 'all') applyParts(state, roll, parts, enemy, undefined);
+    const target = face.target === 'all' ? ' on all enemies' : enemy ? ` on ${enemy.name}` : '';
+    combat.events.push(`Cantrip: ${describe(face)}${target}`);
+    if (state.phase !== 'battle' || resolveEquipmentUse(state, roll, face, parts, enemy, undefined, true)) break;
+    if (face.id?.startsWith('die_pool_kit_')) {
+      if (hasEffect(face, 'exhaust')) (combat.exhausted ??= {})[slotKey(roll.dieId, roll.slot)] = combat.turn;
+      if (hasEffect(face, 'exert')) {
+        combat.exerted[roll.dieId] = combat.turn + 1;
+        roll.used = true;
+      }
+    }
   }
 }
 
 export function facesFor(die: Die, state?: State): Record<Slot, Face> {
-  return Object.fromEntries(SLOTS.map(slot => [slot, state ? combatFaceFor(state, die, slot) : faceFor(die, slot)])) as Record<Slot, Face>;
+  if (!state) return Object.fromEntries(SLOTS.map(slot => [slot, faceFor(die, slot)])) as Record<Slot, Face>;
+  const base = equippedFaces(state, die, faceFor);
+  if (state.phase !== 'battle') return base;
+  return Object.fromEntries(SLOTS.map(slot => [slot, combatFaceFor(state, die, slot, undefined, base[slot])])) as Record<Slot, Face>;
 }
 
 function snapshotFace(die: Die, slot: Slot): CopiedFace {
@@ -439,10 +471,14 @@ export function rollFace(state: State, roll: Roll, resolution?: FaceResolution):
 
 const slotKey = (dieId: string, slot: Slot): string => `${dieId}:${slot}`;
 
-function countBlanks(die: Die, combat: Combat): number {
-  return SLOTS.filter(slot =>
-    combat.exhausted?.[slotKey(die.id, slot)] !== undefined
-    || faceHazard(combat, die.id, slot) !== undefined || faceFor(die, slot).target === 'none').length;
+function countBlanks(state: State, die: Die, combat: Combat): number {
+  const equipped = equippedFaces(state, die, faceFor);
+  const duplicate = combat.equipment?.duplicate?.[die.id];
+  return SLOTS.filter(slot => {
+    const face = duplicate ? replaceEquipmentFace(equipped[slot], duplicate) : equipped[slot];
+    return combat.exhausted?.[slotKey(die.id, slot)] !== undefined
+      || faceHazard(combat, die.id, slot) !== undefined || face.target === 'none';
+  }).length;
 }
 
 function frenzyCost(part: Part, frenzy: number): number {
@@ -456,11 +492,11 @@ function synergyPips(state: State, combat: Combat, die: Die, face: Face, base: n
   return face.parts.reduce((value, part) => {
     switch (part.kind) {
       case 'burnDamage': return value + burn;
-      case 'burnDouble': return burn > 0 ? value * 2 : value;
+      case 'burnDouble': return burn > 0 ? value * (hasEffect(face, 'treble') ? 3 : 2) : value;
       case 'afterExhaust': return Object.values(combat.exhausted ?? {}).includes(combat.turn) ? value + part.value : value;
-      case 'dieBlanks': return value + countBlanks(die, combat);
-      case 'kitBlanks': return value + Math.min(part.value, state.dice.reduce((sum, ownedDie) => sum + countBlanks(ownedDie, combat), 0));
-      case 'frenzyThreshold': return frenzy >= part.value ? value + base : value;
+      case 'dieBlanks': return value + countBlanks(state, die, combat);
+      case 'kitBlanks': return value + Math.min(part.value, state.dice.reduce((sum, ownedDie) => sum + countBlanks(state, ownedDie, combat), 0));
+      case 'frenzyThreshold': return frenzy >= part.value ? value + base * (hasEffect(face, 'treble') ? 2 : 1) : value;
       case 'frenzySpend': return value + 2 * frenzyCost(part, frenzy);
       case 'frenzyAll': return value + part.value * frenzyCost(part, frenzy);
       default: return value;
@@ -504,14 +540,16 @@ function sequenceFace(face: Face, combat: Combat, boost: number, penalty = 0): F
   if (!ready.size) return face;
   return { ...face, parts: face.parts.map((part, index) => {
     if (index === 0 && pips !== part.value) return { ...part, value: pips };
-    return ready.has(part.kind) ? { ...part, active: true } : part;
+    return ready.has(part.kind) ? { ...part, active: true,
+      ...(part.kind === 'pair' && hasEffect(face, 'treble') ? { multiplier: 3 } : {}) } : part;
   }) };
 }
 
 /** The current face, including temporary blanks and the pips the player will get for using it. */
-export function combatFaceFor(state: State, die: Die, slot: Slot, resolution?: FaceResolution): Face {
+export function combatFaceFor(state: State, die: Die, slot: Slot, resolution?: FaceResolution, equipped?: Face): Face {
+  const permanent = equipped ?? (die.equipment?.some(Boolean) ? equippedFaces(state, die, faceFor)[slot] : faceFor(die, slot));
   const combat = state.combat;
-  if (!combat) return faceFor(die, slot);
+  if (!combat || state.phase !== 'battle') return permanent;
   const key = slotKey(die.id, slot);
   const blank = isExerted(state, die.id) || combat.exhausted?.[key] !== undefined;
   const hazard = faceHazard(combat, die.id, slot);
@@ -519,17 +557,19 @@ export function combatFaceFor(state: State, die: Die, slot: Slot, resolution?: F
     if (hazard.kind === 'petrified') return { target: 'none', parts: [{ kind: 'petrified', value: 0 }] };
     return { target: 'none', parts: [{ kind: 'selfDamage', value: hazard.value }, { kind: 'cantrip', value: 0 }] };
   }
-  let face = blank ? BLANK : faceFor(die, slot);
+  let face = blank ? BLANK : temporaryEquipmentFace(state, die, slot, permanent);
+  if (!blank && hasEffect(face, 'defy')) face = changeEquipmentPips(face, incoming(combat));
   const pain = painValue(combat, die.id);
   if (pain && face.target !== 'none') face = { ...face, parts: [...face.parts, { kind: 'pain', value: pain }] };
   if (face.target === 'none' && combat.relicTurn?.blankGuard === key) {
     face = { target: 'self', parts: [{ kind: 'guard', value: 3 }], image: 'face-art/library/buckler.webp' };
   }
   const grown = combat.grown[key] ?? 0;
-  if (grown) face = withPips(face, value => value + grown);
+  if (grown) face = pipPart(face)?.kind === 'rerollGain'
+    ? changeEquipmentPips(face, grown) : withPips(face, value => Math.max(0, value + grown));
   // Inspired: doubled when the die played just before had more pips.
   if (combat.previous !== null && face.parts.some(part => part.kind === 'inspired') && combat.previous > mainPips(face)) {
-    face = withPips(face, value => value * 2);
+    face = withPips(face, value => value * (hasEffect(face, 'treble') ? 3 : 2));
   }
   const main = face.parts.find(part => PIPS.includes(part.kind));
   if (main) {
@@ -547,9 +587,9 @@ export function isExerted(state: State, dieId: string): boolean {
 }
 
 export function effectiveParts(face: Face, boost: number): readonly Part[] {
-  if (!boost) return face.parts;
+  if (!boost) return linkFacePips(face.parts);
   const index = face.parts.findIndex(part => part.kind === 'hit' || part.kind === 'guard');
-  if (index < 0) return face.parts;
+  if (index < 0) return linkFacePips(face.parts);
   const part = face.parts[index];
   const result = [...face.parts];
   if (part.count && part.count > 1) {
@@ -557,7 +597,7 @@ export function effectiveParts(face: Face, boost: number): readonly Part[] {
   } else {
     result[index] = { ...part, value: part.value + boost };
   }
-  return result;
+  return linkFacePips(result);
 }
 
 export function setHold(state: State, dieId: string, held: boolean): boolean {
@@ -571,16 +611,21 @@ export function setHold(state: State, dieId: string, held: boolean): boolean {
   return true;
 }
 
+export function willReroll(state: State, roll: Roll): boolean {
+  return !roll.held && !roll.used && !hasEffect(rollFace(state, roll, { automatic: true }), 'sticky');
+}
+
 export function reroll(state: State): boolean {
   const combat = state.combat;
-  if (state.phase !== 'battle' || combat?.phase !== 'roll' || !combat.rerolls || combat.rolls.every(roll => roll.held)) return false;
+  if (state.phase !== 'battle' || combat?.phase !== 'roll' || !combat.rerolls) return false;
+  const rerolled = combat.rolls.filter(roll => willReroll(state, roll));
+  if (!rerolled.length) return false;
   combat.rerolls--;
   for (const placement of combat.formation ?? []) {
     if (placement) placement.locked = true;
   }
   if (combat.relicTurn) combat.relicTurn.rerollsUsed++;
-  for (const roll of combat.rolls) {
-    if (roll.held) continue;
+  for (const roll of rerolled) {
     const previous = rollFace(state, roll);
     if (previous.target === 'none' && claimTurnRelic(state, 'mudWedge')) combat.guard += 2;
     const bonus = previous.salvage;
@@ -593,7 +638,7 @@ export function reroll(state: State): boolean {
       roll.slot = SLOTS[pick(state, 6, 'combatRng')];
     }
   }
-  fireCantrips(state, combat, combat.rolls.filter(roll => !roll.held));
+  fireCantrips(state, combat, rerolled);
   finishIfCleared(state, combat);
   return true;
 }
@@ -663,11 +708,20 @@ export function canPlay(state: State, dieId: string, target: Target): boolean {
   if (state.phase !== 'battle' || combat?.phase !== 'play' || !roll || roll.used) return false;
   const face = rollFace(state, roll);
   if (face.target === 'none' || face.target !== target.kind || slotLocked(combat, hazardSlot(combat, roll), face)) return false;
-  if (target.kind === 'all') return combat.enemies.some(enemy => enemy.hp > 0);
-  if (target.kind === 'enemy') return combat.enemies.some(enemy => enemy.id === target.id && enemy.hp > 0);
+  if (target.kind === 'all') return combat.enemies.some(enemy => enemy.hp > 0
+    && equipmentTargetAllows(state, equipmentPlayParts(face, roll), enemy));
+  if (target.kind === 'enemy') return combat.enemies.some(enemy => enemy.id === target.id && enemy.hp > 0
+    && equipmentTargetAllows(state, equipmentPlayParts(face, roll), enemy));
   if (target.kind === 'die') {
-    const other = combat.rolls.find(candidate => candidate.dieId === target.id && candidate !== roll && !candidate.used);
+    const other = combat.rolls.find(candidate => candidate.dieId === target.id && candidate !== roll);
     if (!other) return false;
+    if (hasEffect(face, 'recharge')) {
+      const otherFace = rollFace(state, other);
+      return other.used && otherFace.target !== 'none' && !slotLocked(combat, hazardSlot(combat, other), otherFace)
+        && !combat.faceTurn?.recharged?.includes(other.dieId);
+    }
+    if (other.used) return false;
+    if (hasEffect(face, 'fightBoost') || hasEffect(face, 'smith')) return true;
     const otherFace = rollFace(state, other);
     return !slotLocked(combat, hazardSlot(combat, other), otherFace)
       && otherFace.parts.some(part => part.kind === 'hit' || part.kind === 'guard');
@@ -687,15 +741,24 @@ function applyFace(state: State, roll: Roll, target: Target): void {
   if (index >= 0 && damageSelf(state, combat, playHazardDamage(combat, index, roll.dieId, face))) return;
   const unmultiplied = effectiveParts(face, roll.boost);
   const primaryPips = unmultiplied[0].value;
-  const multiplier = Math.max(...unmultiplied.map(matchMultiplier));
-  const parts = multiplier === 1 ? unmultiplied
-    : unmultiplied.map(part => PIPS.includes(part.kind) ? { ...part, value: part.value * multiplier } : part);
+  const parts = equipmentPlayParts(face, roll);
   const guarded = combat.relicTurn ? combat.enemies.filter(enemy => enemy.guard > 0) : [];
+  const rampageTargets = hasEffect(face, 'rampage') && (target.kind === 'all' || enemy)
+    ? combat.enemies.filter(candidate => candidate.hp > 0 && (target.kind === 'all' || candidate === enemy)) : [];
   let burned = false;
   for (let repeat = 0; repeat < times; repeat++) {
     // The payload repeats on the chosen target. Costs and sequence history count the die once.
     const applied = target.kind === 'all' ? applyToAll(state, roll, parts) : applyParts(state, roll, parts, enemy, die);
     burned ||= applied;
+    if (state.phase !== 'battle') return;
+  }
+  if (resolveEquipmentUse(state, roll, face, parts, enemy, die)) return;
+  if (state.variant === 'pool') {
+    const turn = combat.faceTurn ??= {};
+    turn.lastTarget = target.id ?? target.kind;
+    if (rampageTargets.some(candidate => candidate.hp === 0) && !hasEffect(face, 'exhaust') && !hasEffect(face, 'exert')) {
+      roll.used = false;
+    }
   }
   if (parts.some(part => part.kind === 'clearBurn')) combat.burn = 0;
   const frenzy = combat.frenzy;
@@ -726,16 +789,128 @@ function applyFace(state: State, roll: Roll, target: Target): void {
   }
 }
 
-const AIMED = ['hit', 'seep', 'vulnerable', 'weak', 'burn', 'fullHealth'];
+function equipmentPlayParts(face: Face, roll: Roll): readonly Part[] {
+  const parts = effectiveParts(face, roll.boost);
+  const multiplier = Math.max(...parts.map(matchMultiplier));
+  return multiplier === 1 ? parts : parts.map(part => PIPS.includes(part.kind) ? { ...part, value: part.value * multiplier } : part);
+}
+
+function equipmentTargetAllows(state: State, parts: readonly Part[], target: Enemy): boolean {
+  const has = (kind: Part['kind']) => parts.some(part => part.kind === kind);
+  if (has('picky') && target.hp !== mainPips({ parts })) return false;
+  if (has('stun') && target.hp > state.hp) return false;
+  const heavy = has('heavy');
+  const eliminate = has('eliminate');
+  if (!heavy && !eliminate) return true;
+  return !state.combat!.enemies.some(enemy => enemy.hp > 0
+    && ((heavy && enemy.hp > target.hp) || (eliminate && enemy.hp < target.hp)));
+}
+
+function equipmentTargetMultiplier(state: State, traits: readonly Part[], target?: Enemy, ally?: Roll): number {
+  const has = (kind: Part['kind']) => traits.some(part => part.kind === kind);
+  const hp = target ? target.hp : state.hp;
+  const maxHp = target ? target.maxHp : state.maxHp;
+  const guard = target ? target.guard : state.combat!.guard;
+  const conditions = [
+    has('engage') && hp === maxHp,
+    has('terminalTarget') && hp === 1,
+    has('wham') && guard > 0,
+    has('pristine') && state.hp === state.maxHp,
+    !!target && has('cruel') && target.hp * 2 <= target.maxHp,
+    has('focus') && state.combat!.faceTurn?.lastTarget === (target?.id ?? ally?.dieId ?? 'self'),
+    has('ego') && !target,
+    !!target && has('duel') && state.combat!.intents.some(intent => intent.owner === target.id && intent.move === 'hit'),
+    !!target && has('lowerHp') && target.hp < state.hp,
+    !!target && has('higherHp') && target.hp > state.hp,
+    !!target && has('sameHp') && target.hp === state.hp,
+  ];
+  return (has('treble') ? 3 : 2) ** conditions.filter(Boolean).length;
+}
+
+function cleanseEquipmentHazards(combat: Combat, dieId: string, value: number): void {
+  combat.burn = Math.max(0, (combat.burn ?? 0) - value);
+  if (combat.pain?.[dieId]) combat.pain[dieId] = Math.max(0, combat.pain[dieId] - value);
+  const hazards = combat.faceHazards?.[dieId];
+  if (!hazards) return;
+  let petrified = value;
+  let corrupted = value;
+  for (const slot of SLOTS) {
+    const hazard = hazards[slot];
+    if (hazard?.kind === 'petrified' && petrified > 0) {
+      delete hazards[slot];
+      petrified--;
+    } else if (hazard?.kind === 'corrupted' && corrupted > 0) {
+      const cleared = Math.min(hazard.value, corrupted);
+      corrupted -= cleared;
+      if (cleared === hazard.value) delete hazards[slot];
+      else hazards[slot] = { ...hazard, value: hazard.value - cleared };
+    }
+  }
+}
+
+function resolveEquipmentUse(state: State, roll: Roll, face: Face, parts: readonly Part[],
+  enemy?: Enemy, allied?: Roll, automatic = false): boolean {
+  if (state.variant !== 'pool') return false;
+  const combat = state.combat!;
+  const gear = combat.equipment ??= {};
+  const pips = Math.max(0, pipPart({ ...face, parts })?.value ?? 0);
+  if (!automatic) {
+    const used = gear.usedThisTurn ??= [];
+    if (!used.includes(roll.dieId)) used.push(roll.dieId);
+    gear.previousKeywords = parts.filter(part => equipmentKeyword(part.kind)).map(({ kind, value, count }) =>
+      ({ kind, value, ...(count === undefined ? {} : { count }) }));
+    const maxUses = hasEffect(face, 'quadUse') ? 4 : hasEffect(face, 'doubleUse') ? 2 : 1;
+    if (maxUses > 1 && !hasEffect(face, 'exhaust') && !hasEffect(face, 'exert')) {
+      const uses = gear.uses ??= {};
+      uses[roll.dieId] = (uses[roll.dieId] ?? 0) + 1;
+      if (uses[roll.dieId] < maxUses) roll.used = false;
+    }
+  }
+  if (hasEffect(face, 'rite')) for (const other of combat.rolls) {
+    if (other.dieId !== roll.dieId) other.used = true;
+  }
+  if (hasEffect(face, 'cleanse') && pips) cleanseEquipmentHazards(combat, roll.dieId, pips);
+  if (hasEffect(face, 'undergrowth') && !automatic) {
+    const key = slotKey(roll.dieId, OPPOSITE[roll.slot]);
+    combat.grown[key] = (combat.grown[key] ?? 0) + 1;
+  }
+  if (hasEffect(face, 'decay') && !automatic) {
+    const key = slotKey(roll.dieId, roll.slot);
+    combat.grown[key] = (combat.grown[key] ?? 0) - 1;
+  }
+  if (hasEffect(face, 'lead')) {
+    const buffs = gear.lead ??= {};
+    for (const other of state.dice) {
+      if (other.id !== roll.dieId) buffs[other.id] = (buffs[other.id] ?? 0) + pips;
+    }
+  }
+  if (hasEffect(face, 'duplicate')) {
+    const duplicates = gear.duplicate ??= {};
+    const original = equippedFaces(state, state.dice.find(die => die.id === roll.dieId)!, faceFor)[roll.slot];
+    const copy = { ...original, parts: original.parts.filter(part => part.kind !== 'duplicate') };
+    if (copy.target !== 'none') for (const other of state.dice) {
+      if (other.id !== roll.dieId) duplicates[other.id] = copy;
+    }
+  }
+  if (allied) {
+    const boost = parts.find(part => part.kind === 'fightBoost');
+    if (boost) {
+      const buffs = gear.fightBoost ??= {};
+      buffs[allied.dieId] = (buffs[allied.dieId] ?? 0) + pips;
+    }
+  }
+  return hasEffect(face, 'gearPain') && damageSelf(state, combat, pips);
+}
+
+const AIMED = ['hit', 'seep', 'vulnerable', 'weak', 'burn', 'fullHealth', 'stun', 'inflictPain'];
 
 /** An all-enemies face hits every living enemy; its self effects (block, exert...) apply once. */
 function applyToAll(state: State, roll: Roll, parts: readonly Part[]): boolean {
   const aimed = parts.filter(part => AIMED.includes(part.kind));
   let burned = false;
-  for (const enemy of state.combat!.enemies) {
-    if (enemy.hp > 0) burned = applyParts(state, roll, aimed, enemy, undefined) || burned;
-  }
-  return applyParts(state, roll, parts.filter(part => !AIMED.includes(part.kind)), undefined, undefined) || burned;
+  const targets = state.combat!.enemies.filter(enemy => enemy.hp > 0 && equipmentTargetAllows(state, parts, enemy));
+  for (const enemy of targets) burned = applyParts(state, roll, aimed, enemy, undefined, parts) || burned;
+  return applyParts(state, roll, parts.filter(part => !AIMED.includes(part.kind)), undefined, undefined, parts) || burned;
 }
 
 function damageAfterBlock(target: { guard: number }, damage: number): number {
@@ -744,20 +919,30 @@ function damageAfterBlock(target: { guard: number }, damage: number): number {
   return damage - blocked;
 }
 
-function applyParts(state: State, roll: Roll, parts: readonly Part[], enemy: Enemy | undefined, die: Roll | undefined): boolean {
+function applyParts(state: State, roll: Roll, parts: readonly Part[], enemy: Enemy | undefined, die: Roll | undefined, traits = parts): boolean {
   const combat = state.combat!;
-  const fullHealth = enemy && enemy.hp === enemy.maxHp && parts.some(part => part.kind === 'fullHealth');
+  const fullHealth = enemy && enemy.hp === enemy.maxHp && traits.some(part => part.kind === 'fullHealth');
+  const multiplier = state.variant === 'pool' ? equipmentTargetMultiplier(state, traits, enemy, die) : 1;
+  const fullHealthBonus = fullHealth ? (traits.some(part => part.kind === 'treble') ? 3 : 2) : 1;
   let burned = false;
-  for (const part of parts) {
+  for (const part of linkFacePips(parts, pipPart({ target: 'none', parts: traits })?.value)) {
+    const value = part.linkedPips ? part.value * multiplier * fullHealthBonus : part.value;
     if (part.kind === 'hit' && enemy) {
-      const pips = fullHealth ? part.value * 2 : part.value;
+      const pips = part.value * multiplier * fullHealthBonus;
       // Vulnerable: +50% damage, rounded down.
       const damage = enemy.vulnerable > 0 ? Math.floor(pips * 1.5) : pips;
       for (let i = 0; i < (part.count ?? 1); i++) {
         enemy.hp = Math.max(0, enemy.hp - damageAfterBlock(enemy, damage));
       }
     } else if (part.kind === 'guard') {
-      combat.guard += part.value;
+      combat.guard += (part.linkedPips ? value : part.value * multiplier) + equipmentPassives(state).blockBonus;
+    } else if (part.kind === 'rerollGain') {
+      const rerolls = part.value * multiplier;
+      if (combat.phase === 'roll') combat.rerolls += rerolls;
+      else {
+        const equipment = combat.equipment ??= {};
+        equipment.carriedRerolls = (equipment.carriedRerolls ?? 0) + rerolls;
+      }
     } else if (part.kind === 'heal') {
       state.hp = Math.min(state.maxHp, state.hp + part.value);
     } else if (part.kind === 'selfBurn' && part.value > 0) {
@@ -767,9 +952,9 @@ function applyParts(state: State, roll: Roll, parts: readonly Part[], enemy: Ene
       enemy.burn = (enemy.burn ?? 0) + part.value;
       burned = true;
     } else if (part.kind === 'seep' && enemy && enemy.hp > 0) {
-      enemy.seep += part.value;
+      enemy.seep += value;
     } else if (part.kind === 'vulnerable' && enemy && enemy.hp > 0) {
-      enemy.vulnerable += part.value;
+      enemy.vulnerable += value;
     } else if (part.kind === 'weak' && enemy && enemy.hp > 0) {
       enemy.weak += part.value;
     } else if (part.kind === 'exert') {
@@ -778,6 +963,32 @@ function applyParts(state: State, roll: Roll, parts: readonly Part[], enemy: Ene
       die.boost += part.value;
     } else if (part.kind === 'ward') {
       combat.ward = Math.min(8, combat.ward + part.value);
+    } else if (part.kind === 'stun' && enemy && enemy.hp > 0) {
+      const turn = combat.faceTurn ??= {};
+      (turn.stunned ??= []).push(enemy.id);
+    } else if (part.kind === 'dodge') {
+      (combat.faceTurn ??= {}).dodging = true;
+    } else if (part.kind === 'selfHit') {
+      if (damageSelf(state, combat, value * multiplier)) return burned;
+    } else if (part.kind === 'purge') {
+      cleanseEquipmentHazards(combat, roll.dieId, value * multiplier);
+    } else if (part.kind === 'smith' && die) {
+      const turn = combat.faceTurn ??= {};
+      const smith = turn.smith ??= {};
+      smith[die.dieId] = (smith[die.dieId] ?? 0) + value;
+    } else if (part.kind === 'recharge' && die && die.used) {
+      die.used = false;
+      if (combat.equipment?.uses) delete combat.equipment.uses[die.dieId];
+      const turn = combat.faceTurn ??= {};
+      (turn.recharged ??= []).push(die.dieId);
+    } else if (part.kind === 'repel') {
+      const attackers = new Set(intentValues(combat).filter(intent => intent.active && intent.move === 'hit').map(intent => intent.owner));
+      for (const attacker of combat.enemies) {
+        if (attackers.has(attacker.id)) attacker.hp = Math.max(0, attacker.hp - damageAfterBlock(attacker, value));
+      }
+    } else if (part.kind === 'inflictPain' && enemy && enemy.hp > 0) {
+      const pain = (combat.faceTurn ??= {}).enemyPain ??= {};
+      pain[enemy.id] = (pain[enemy.id] ?? 0) + value;
     }
   }
   return burned;
@@ -799,17 +1010,30 @@ export function play(state: State, dieId: string, target: Target): boolean {
   return true;
 }
 
-export function intentValues(combat: Combat): (Intent & { active: boolean })[] {
+export function intentValues(combat: Combat): (Intent & { active: boolean; pain?: number })[] {
   const power = new Map(combat.enemies.map(enemy => [enemy.id, enemy.power]));
+  const hp = new Map(combat.enemies.map(enemy => [enemy.id, enemy.hp]));
+  const guard = new Map<string, number>(); // Enemy Block clears before enemies act.
+  const turn = combat.faceTurn;
   const compass = compassTarget(combat);
   const weak = new Map(combat.enemies.map(enemy => [enemy.id, enemy.weak > 0 || enemy === compass]));
   return combat.intents.map(intent => {
-    const active = combat.enemies.some(enemy => enemy.id === intent.owner && enemy.hp > 0);
+    const health = hp.get(intent.owner) ?? 0;
+    const eligible = health > 0 && !turn?.stunned?.includes(intent.owner);
+    const pain = eligible ? turn?.enemyPain?.[intent.owner] ?? 0 : 0;
+    const blocked = Math.min(guard.get(intent.owner) ?? 0, pain);
+    if (pain) {
+      hp.set(intent.owner, health - pain + blocked);
+      guard.set(intent.owner, (guard.get(intent.owner) ?? 0) - blocked);
+    }
+    const active = eligible && (hp.get(intent.owner) ?? 0) > 0;
     const livePower = power.get(intent.owner) ?? 0;
     if (active && intent.move === 'power') power.set(intent.owner, Math.min(2, livePower + intent.value));
+    if (active && intent.move === 'guard') guard.set(intent.owner, (guard.get(intent.owner) ?? 0) + intent.value);
     // Weak: -50% damage dealt, rounded down.
-    const value = intent.move === 'hit' ? Math.floor((intent.value + livePower) * (weak.get(intent.owner) ? .5 : 1)) : intent.value;
-    return { ...intent, value, active };
+    const value = intent.move === 'hit'
+      ? turn?.dodging ? 0 : Math.floor((intent.value + livePower) * (weak.get(intent.owner) ? .5 : 1)) : intent.value;
+    return { ...intent, value, active, ...(pain ? { pain } : {}) };
   });
 }
 
@@ -838,6 +1062,13 @@ export function endTurn(state: State): boolean {
   const combat = state.combat;
   const room = currentRoom(state);
   if (state.phase !== 'battle' || combat?.phase !== 'play' || room.type !== 'battle') return false;
+  if (state.variant === 'pool') {
+    for (const roll of combat.rolls) {
+      if (roll.used || !hasEffect(rollFace(state, roll), 'mandatory') || !canPlay(state, roll.dieId, { kind: 'self' })) continue;
+      play(state, roll.dieId, { kind: 'self' });
+      if (state.phase !== 'battle') return true;
+    }
+  }
   endRelicTurn(state, combat);
   const burn = combat.burn ?? 0;
   if (burn > 0) {
@@ -848,8 +1079,10 @@ export function endTurn(state: State): boolean {
   for (const enemy of combat.enemies) enemy.guard = 0;
   let hitByEnemy = false;
   for (const intent of intentValues(combat)) {
-    if (!intent.active) continue;
+    if (!intent.active && !intent.pain) continue;
     const enemy = combat.enemies.find(e => e.id === intent.owner)!;
+    if (intent.pain) enemy.hp = Math.max(0, enemy.hp - damageAfterBlock(enemy, intent.pain));
+    if (!intent.active || enemy.hp === 0) continue;
     if (intent.move === 'hit') {
       if (damagePlayer(state, combat, intent.value, !hitByEnemy)) return true;
       hitByEnemy ||= intent.value > 0;
@@ -858,7 +1091,7 @@ export function endTurn(state: State): boolean {
     } else if (intent.move === 'power') {
       enemy.power = Math.min(2, enemy.power + intent.value);
     }
-    for (const hazard of intentHazards(intent)) applyDirectHazard(combat, hazard);
+    if (!combat.faceTurn?.dodging) for (const hazard of intentHazards(intent)) applyDirectHazard(combat, hazard);
   }
   for (const enemy of combat.enemies) {
     if (enemy.hp > 0 && enemy.burn) {
@@ -1009,7 +1242,7 @@ function shopStock(state: State): Offer[] {
 }
 
 function discovery(state: State, exclude = ''): string {
-  const preferred = state.map ? DISCOVERY_DICE.filter(id => id !== exclude) : [];
+  const preferred = state.variant === 'pool' ? DISCOVERY_DICE.filter(id => id !== exclude) : [];
   if (preferred.length) return preferred[pick(state, preferred.length)];
   const hero = CHARACTERS.find(c => c.id === state.character)!;
   const choices = [...new Set([...LEGACY_DISCOVERIES, ...hero.starterDice])].filter(id => id !== exclude);
@@ -1035,6 +1268,11 @@ function finishFight(state: State): void {
   state.combatRewards = { gold: low + pick(state, high - low + 1) };
   if (state.variant === 'pool') {
     state.offers = diceOffers(state);
+    if (room.rank === 'elite') {
+      const owned = new Set(ownedEquipment(state));
+      const available = Object.keys(EQUIPMENT).filter(id => !owned.has(id));
+      if (available.length) state.combatRewards.equipment = available[pick(state, available.length)];
+    }
   } else if (room.rank === 'boss') {
     const rareItems = rewardItemIds(state).filter(id => ITEMS[id].rarity === 'rare');
     state.offers = rareItems.length ? [{ kind: 'item', id: rareItems[pick(state, rareItems.length)] }] : [];
@@ -1056,6 +1294,15 @@ export function collectCombatReward(state: State, kind: keyof CombatRewards): bo
     if (!rewards.gold) return false;
     state.gold += rewards.gold;
     delete rewards.gold;
+  } else if (kind === 'equipment') {
+    const room = currentRoom(state);
+    const id = rewards.equipment;
+    if (state.variant !== 'pool' || room.type !== 'battle' || room.rank !== 'elite'
+      || !id || !equipmentFor(id) || ownedEquipment(state).includes(id)) return false;
+    const inventory = state.equipment ??= { owned: [], unread: false };
+    inventory.owned.push(id);
+    inventory.unread = true;
+    delete rewards.equipment;
   } else {
     if (!rewards.relic || state.relics?.includes(rewards.relic)) return false;
     (state.relics ??= []).push(rewards.relic);

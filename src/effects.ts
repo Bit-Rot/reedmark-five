@@ -1,9 +1,20 @@
 import { FLAG_KINDS, matchMultiplier } from './model.ts';
 import type { Face, Kind, Part } from './model.ts';
+import { EQUIPMENT_KEYWORDS } from './pool-equipment-data.ts';
+import type { EquipmentKeyword } from './pool-equipment-data.ts';
+import { POOL_DIE_EFFECTS } from './pool-dice-effects.ts';
+import type { PoolDieEffect } from './pool-dice-effects.ts';
 
 export type EffectKey = Kind | 'salvage' | 'cleave' | 'frenzy';
 
-export const EFFECTS: Record<EffectKey, { name: string; color: string; symbol: string; description: string }> = {
+type EffectInfo = { name: string; color: string; symbol: string; description: string };
+const equipmentEffects = Object.fromEntries(Object.entries(EQUIPMENT_KEYWORDS).map(([kind, [name, symbol, description]]) =>
+  [kind, { name, symbol, description, color: '#655d82' }])) as Record<EquipmentKeyword, EffectInfo>;
+const dieEffects = Object.fromEntries(Object.entries(POOL_DIE_EFFECTS).map(([kind, [name, symbol, description]]) =>
+  [kind, { name, symbol, description, color: '#655d82' }])) as Record<PoolDieEffect, EffectInfo>;
+export const EFFECTS: Record<EffectKey, EffectInfo> = {
+  ...equipmentEffects,
+  ...dieEffects,
   hit: {
     name: 'Damage', color: '#a94736', symbol: '✦',
     description: 'Reduces the target’s HP. Block absorbs damage first. A multiplier shows how many times the face hits.',

@@ -11,6 +11,7 @@
     "check": "tsc --noEmit",
     "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.ts",
     "balance": "node --disable-warning=ExperimentalWarning scripts/balance.ts",
+    "balance:pool": "node --disable-warning=ExperimentalWarning scripts/balance-pool-dice.ts",
     "test:browser": "playwright test",
     "face-art": "node --disable-warning=ExperimentalWarning scripts/make-face-art.ts",
     "docs": "node --disable-warning=ExperimentalWarning scripts/export-docs.ts",

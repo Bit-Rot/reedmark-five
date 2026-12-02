@@ -1,5 +1,9 @@
 import type { CampaignMap } from './campaign-map.ts';
 import type { RelicEffect } from './relic-data.ts';
+import { EQUIPMENT_KEYWORDS } from './pool-equipment-data.ts';
+import type { EquipmentKeyword } from './pool-equipment-data.ts';
+import { POOL_DIE_FLAGS } from './pool-dice-effects.ts';
+import type { PoolDieEffect } from './pool-dice-effects.ts';
 
 export const SLOTS = ['left', 'center', 'right', 'far', 'top', 'bottom'] as const;
 export type Slot = typeof SLOTS[number];
@@ -12,9 +16,9 @@ export const SEQUENCE_KEYWORDS = ['burnPlays', 'afterBurn', 'firstBurn', 'echo',
 export type SequenceKeyword = typeof SEQUENCE_KEYWORDS[number];
 export type Kind = 'hit' | 'guard' | 'seep' | 'boost' | 'ward' | 'vulnerable' | 'weak' | 'exert' | 'cantrip' | 'blank' | 'growth' | 'inspired'
   | 'burn' | 'selfBurn' | 'heal' | 'exhaust' | 'burnDamage' | 'burnDouble' | 'afterExhaust'
-  | 'dieBlanks' | 'kitBlanks' | 'frenzyThreshold' | 'frenzySpend' | 'frenzyAll' | 'petrified' | 'selfDamage' | 'pain' | SequenceKeyword | PositionKeyword;
+  | 'dieBlanks' | 'kitBlanks' | 'frenzyThreshold' | 'frenzySpend' | 'frenzyAll' | 'petrified' | 'selfDamage' | 'pain' | SequenceKeyword | PositionKeyword | EquipmentKeyword | PoolDieEffect;
 /** Kinds that carry no number (they are either present or not). */
-export const FLAG_KINDS: readonly Kind[] = ['exert', 'cantrip', 'blank', 'petrified', 'inspired', 'exhaust', 'burnDamage', 'burnDouble', 'dieBlanks', ...POSITION_KEYWORDS, ...SEQUENCE_KEYWORDS.filter(kind => kind !== 'afterBurn' && kind !== 'firstBurn')];
+export const FLAG_KINDS: readonly Kind[] = ['exert', 'cantrip', 'blank', 'petrified', 'inspired', 'exhaust', 'burnDamage', 'burnDouble', 'dieBlanks', ...Object.keys(EQUIPMENT_KEYWORDS).filter(kind => kind !== 'rerollGain') as EquipmentKeyword[], ...POOL_DIE_FLAGS, ...POSITION_KEYWORDS, ...SEQUENCE_KEYWORDS.filter(kind => kind !== 'afterBurn' && kind !== 'firstBurn')];
 export type TargetKind = 'enemy' | 'self' | 'die' | 'none' | 'all';
 export type Target = { kind: TargetKind; id?: string };
 
@@ -22,14 +26,15 @@ export interface Part {
   kind: Kind;
   value: number;
   count?: number;
+  linkedPips?: boolean;
   /** Combat-only display state for a ready sequencing effect. */
   active?: boolean;
+  multiplier?: number;
 }
 
 export function matchMultiplier(part: Part): number {
   if (!part.active) return 1;
-  if (part.kind === 'pair') return 2;
-  return part.kind === 'trio' ? 3 : 1;
+  return part.multiplier ?? (part.kind === 'pair' ? 2 : part.kind === 'trio' ? 3 : 1);
 }
 
 export interface Face {
@@ -79,6 +84,7 @@ export interface Die {
   upgrades?: Partial<Record<Slot, Upgrade[]>>;
   item?: string;
   copies?: Partial<Record<Slot, CopiedFace>>;
+  equipment?: [string | null, string | null];
 }
 export interface Roll {
   dieId: string;
@@ -157,14 +163,34 @@ export interface Placement {
   shape?: Face;
   hasted?: boolean;
 }
+export interface CombatEquipment {
+  lastTurnUsed?: string[];
+  usedThisTurn?: string[];
+  uses?: Record<string, number>;
+  previousKeywords?: Part[];
+  carriedRerolls?: number;
+  duplicate?: Record<string, Face>;
+  fightBoost?: Record<string, number>;
+  lead?: Record<string, number>;
+}
+export interface CombatFaceTurn {
+  stunned?: string[];
+  dodging?: true;
+  enemyPain?: Record<string, number>;
+  recharged?: string[];
+  smith?: Record<string, number>;
+  lastTarget?: string;
+}
 export interface Combat {
+  equipment?: CombatEquipment;
+  faceTurn?: CombatFaceTurn;
   /** The combat row. Reroll fixes occupied positions and Commit fixes the entire row. */
   formation?: (Placement | null)[];
 
   turn: number;
   phase: 'roll' | 'play';
   rerolls: number;
-  /** Starting allowance before relic bonuses. Older Fixed Five saves used three. */
+  /** Starting allowance before relic bonuses. Older saves used three. */
   baseRerolls?: number;
   enemies: Enemy[];
   intents: Intent[];
@@ -207,6 +233,7 @@ export type Offer =
 export interface CombatRewards {
   gold?: number;
   relic?: string;
+  equipment?: string;
 }
 export interface State {
   version: 5 | 6;
@@ -228,6 +255,7 @@ export interface State {
   offers: Offer[];
   relics?: string[];
   combatRewards?: CombatRewards;
+  equipment?: { owned: string[]; unread: boolean };
   poolShop?: { removals: number; stocked?: true };
   /** Kept for victories saved before combat rewards were collected on a separate screen. */
   bossSpoils?: { item?: string; relic?: string };

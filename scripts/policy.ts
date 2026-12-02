@@ -137,7 +137,8 @@ function playFormation(state: State, commands?: Command[]): void {
       || playHazardDamage(combat, index, roll.dieId, face) >= state.hp + combat.guard) continue;
     let target: Target;
     if (face.target === 'enemy') {
-      const enemy = combat.enemies.find(enemy => enemy.hp > 0)!;
+      const enemy = combat.enemies.find(candidate => canPlay(state, roll.dieId, { kind: 'enemy', id: candidate.id }));
+      if (!enemy) continue;
       target = { kind: 'enemy', id: enemy.id };
     } else if (face.target === 'die') {
       const other = combat.rolls.find(candidate => canPlay(state, roll.dieId, { kind: 'die', id: candidate.dieId }));

@@ -126,7 +126,7 @@ for (const variant of ['fixed', 'pool'] as const) test(variant + ' uses 45 hexes
         assert.equal(state.phase, 'reward');
         assert.deepEqual(state.offers, []);
         if (variant === 'fixed') assert(Object.keys(state.dice[0].imprints).length);
-        else assert.equal(state.dice.length, 6);
+        else assert.equal(state.dice.length, 11);
       }
       assert(advance(state));
     } else {
@@ -164,7 +164,7 @@ test('Dice Pool rewards add discoveries and rest sites only heal', () => {
   assert.equal(new Set(discoveries).size, 2);
   assert(discoveries.every(id => DISCOVERY_DICE.includes(id)));
   assert(chooseOffer(state, 0));
-  assert.equal(state.dice.length, 6);
+  assert.equal(state.dice.length, 11);
   const acquired = state.dice.at(-1)!;
   assert.equal(acquired.template, discoveries[0]);
   assert.equal(state.phase, 'reward');
@@ -209,7 +209,7 @@ test('older combat reward saves keep paid gold and replace Pool imprint offers w
   assert(!collectCombatReward(restored, 'gold'));
   assert(skipCombatChoice(restored));
   assert.equal(restored.phase, 'reward');
-  assert.equal(restored.dice.length, 5);
+  assert.equal(restored.dice.length, 10);
   assert(!skipCombatChoice(restored));
   assert(advance(restored));
   assert.equal(restored.phase, 'map');

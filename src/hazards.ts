@@ -48,7 +48,7 @@ export function planHazard(spec: HazardSpec, dieIds: readonly string[], pick: (l
 }
 
 function activeHazards(combat: Combat): EnemyHazard[] {
-  const living = new Set(combat.enemies.filter(enemy => enemy.hp > 0).map(enemy => enemy.id));
+  const living = new Set(combat.enemies.filter(enemy => enemy.hp > 0 && !combat.faceTurn?.stunned?.includes(enemy.id)).map(enemy => enemy.id));
   return combat.intents.flatMap(intent => living.has(intent.owner) ? intentHazards(intent) : []);
 }
 

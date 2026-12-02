@@ -1,5 +1,16 @@
 import { FORMATION_SIZE } from './model.ts';
-import type { Face, Part } from './model.ts';
+import type { Combat, Face, Part } from './model.ts';
+
+/** Draw order while arranging, except that the last unlocked slot is a direct toggle. */
+export function poolShortcutDice(combat: Combat): (string | undefined)[] {
+  const row = combat.formation ?? [];
+  if (combat.phase === 'play') return row.map(slot => slot?.dieId);
+  if (row.length && row.filter(slot => !slot?.locked).length <= 1) {
+    const loose = combat.rolls.find(roll => !roll.held && !roll.used);
+    return row.map(slot => slot?.locked ? undefined : slot?.dieId ?? loose?.dieId);
+  }
+  return combat.rolls.map(roll => roll.dieId);
+}
 
 export function positionFace(face: Face, row: readonly (Face | null)[], index: number, threatened: boolean, canHaste: boolean): Face {
   const neighbors = [row[index - 1], row[index + 1]];

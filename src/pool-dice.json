@@ -1,0 +1,1654 @@
+[
+  {
+    "id": "die_pool_kit_kindling",
+    "name": "Kindling",
+    "tone": "jade",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 16,
+        "tags": [
+          "pain"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 16,
+        "tags": [
+          "pain"
+        ]
+      },
+      {
+        "action": "selfDamage",
+        "pips": 3,
+        "tags": [
+          "mandatory"
+        ]
+      },
+      {
+        "action": "selfDamage",
+        "pips": 3,
+        "tags": [
+          "mandatory"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 15,
+        "tags": [
+          "singleUse"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_hollow_mirror",
+    "name": "Hollow Mirror",
+    "tone": "jade",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 23,
+        "tags": [
+          "inflictPain",
+          "singleUse"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 0,
+        "tags": [
+          "echo",
+          "singleUse"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "damage",
+        "pips": 0,
+        "tags": [
+          "echo",
+          "singleUse"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_rooftop_claws",
+    "name": "Rooftop Claws",
+    "tone": "jade",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 9
+      },
+      {
+        "action": "damage",
+        "pips": 4,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "damage",
+        "pips": 5,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_spike_case",
+    "name": "Spike Case",
+    "tone": "jade",
+    "faces": [
+      {
+        "action": "block",
+        "pips": 4,
+        "tags": [
+          "repel"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 6,
+        "tags": [
+          "singleUse"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "singleUse"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 4,
+        "tags": [
+          "singleUse"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 9,
+        "tags": [
+          "pain"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 9,
+        "tags": [
+          "pain"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_far_loom",
+    "name": "Far Loom",
+    "tone": "jade",
+    "faces": [
+      {
+        "action": "poison",
+        "pips": 3
+      },
+      {
+        "action": "damage",
+        "pips": 5
+      },
+      {
+        "action": "block",
+        "pips": 5
+      },
+      {
+        "action": "block",
+        "pips": 5
+      },
+      {
+        "action": "cleanse",
+        "pips": 4
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_fume_vial",
+    "name": "Fume Vial",
+    "tone": "jade",
+    "faces": [
+      {
+        "action": "blank",
+        "pips": 0,
+        "tags": [
+          "stasis"
+        ]
+      },
+      {
+        "action": "dodge",
+        "pips": 0
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "poison"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 3,
+        "tags": [
+          "cleave"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_ballast_box",
+    "name": "Ballast Box",
+    "tone": "jade",
+    "faces": [
+      {
+        "action": "block",
+        "pips": 12,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 12,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_ditch_guard",
+    "name": "Ditch Guard",
+    "tone": "blue",
+    "faces": [
+      {
+        "action": "block",
+        "pips": 9
+      },
+      {
+        "action": "block",
+        "pips": 6
+      },
+      {
+        "action": "damage",
+        "pips": 3
+      },
+      {
+        "action": "damage",
+        "pips": 3
+      },
+      {
+        "action": "block",
+        "pips": 3
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_buried_plate",
+    "name": "Buried Plate",
+    "tone": "blue",
+    "faces": [
+      {
+        "action": "block",
+        "pips": 5,
+        "tags": [
+          "pristine"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 6,
+        "tags": [
+          "heavy"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 6
+      },
+      {
+        "action": "block",
+        "pips": 6
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_armored_oath",
+    "name": "Armored Oath",
+    "tone": "blue",
+    "faces": [
+      {
+        "action": "block",
+        "pips": 6,
+        "tags": [
+          "steel"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 7,
+        "tags": [
+          "steel"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 5,
+        "tags": [
+          "exert"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 5,
+        "tags": [
+          "exert"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_rivet_smith",
+    "name": "Rivet Smith",
+    "tone": "blue",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 6,
+        "tags": [
+          "heavy"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 7
+      },
+      {
+        "action": "block",
+        "pips": 2,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 2,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 2,
+        "tags": [
+          "smith"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 2,
+        "tags": [
+          "smith"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_river_chime",
+    "name": "River Chime",
+    "tone": "blue",
+    "faces": [
+      {
+        "action": "block",
+        "pips": 4,
+        "tags": [
+          "cantrip"
+        ]
+      },
+      {
+        "action": "reroll",
+        "pips": 1,
+        "tags": [
+          "cantrip"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 2
+      },
+      {
+        "action": "block",
+        "pips": 2
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "cantrip"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_floodgate",
+    "name": "Floodgate",
+    "tone": "blue",
+    "faces": [
+      {
+        "action": "block",
+        "pips": 4,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 2,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 6,
+        "tags": [
+          "engage"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 6,
+        "tags": [
+          "engage"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_wall_patrol",
+    "name": "Wall Patrol",
+    "tone": "blue",
+    "faces": [
+      {
+        "action": "block",
+        "pips": 7
+      },
+      {
+        "action": "block",
+        "pips": 5
+      },
+      {
+        "action": "damage",
+        "pips": 3
+      },
+      {
+        "action": "damage",
+        "pips": 3
+      },
+      {
+        "action": "block",
+        "pips": 4
+      },
+      {
+        "action": "block",
+        "pips": 2
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_iron_watch",
+    "name": "Iron Watch",
+    "tone": "blue",
+    "faces": [
+      {
+        "action": "block",
+        "pips": 3,
+        "tags": [
+          "cleanse"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 4,
+        "tags": [
+          "cleanse"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 2,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 2,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 2,
+        "tags": [
+          "doubleUse"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 6,
+        "tags": [
+          "exert"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_broken_compass",
+    "name": "Broken Compass",
+    "tone": "sand",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 7,
+        "all": true
+      },
+      {
+        "action": "damage",
+        "pips": 7,
+        "tags": [
+          "vulnerable"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_brittle_blade",
+    "name": "Brittle Blade",
+    "tone": "sand",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "cantrip"
+        ]
+      },
+      {
+        "action": "selfDamage",
+        "pips": 1,
+        "tags": [
+          "cantrip"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 4,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "cantrip"
+        ]
+      },
+      {
+        "action": "selfDamage",
+        "pips": 1,
+        "tags": [
+          "cantrip"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_fortune_cut",
+    "name": "Fortune Cut",
+    "tone": "sand",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 9
+      },
+      {
+        "action": "damage",
+        "pips": 8
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "damage",
+        "pips": 7
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_adder_step",
+    "name": "Adder Step",
+    "tone": "sand",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 4,
+        "tags": [
+          "cruel"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 1,
+        "tags": [
+          "cantrip"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 2,
+        "tags": [
+          "poison"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 2,
+        "tags": [
+          "poison"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 2,
+        "tags": [
+          "cantrip"
+        ]
+      },
+      {
+        "action": "dodge",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_veil_needle",
+    "name": "Veil Needle",
+    "tone": "sand",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 4,
+        "tags": [
+          "doubleUse"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "copycat"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "copycat"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "copycat"
+        ]
+      },
+      {
+        "action": "dodge",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_tumbling_knives",
+    "name": "Tumbling Knives",
+    "tone": "sand",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 4,
+        "tags": [
+          "cantrip"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 4,
+        "tags": [
+          "cantrip"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 2,
+        "tags": [
+          "cantrip"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 2,
+        "tags": [
+          "cantrip"
+        ]
+      },
+      {
+        "action": "selfDamage",
+        "pips": 1,
+        "tags": [
+          "cantrip"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_sixfold_edge",
+    "name": "Sixfold Edge",
+    "tone": "sand",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 7
+      },
+      {
+        "action": "damage",
+        "pips": 6
+      },
+      {
+        "action": "damage",
+        "pips": 5
+      },
+      {
+        "action": "damage",
+        "pips": 3
+      },
+      {
+        "action": "damage",
+        "pips": 1
+      },
+      {
+        "action": "damage",
+        "pips": 2
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_turning_heel",
+    "name": "Turning Heel",
+    "tone": "sand",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 2,
+        "tags": [
+          "pain",
+          "rampage"
+        ],
+        "all": true
+      },
+      {
+        "action": "reroll",
+        "pips": 1,
+        "tags": [
+          "cantrip"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 1,
+        "tags": [
+          "cantrip"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 1,
+        "tags": [
+          "cantrip"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 6
+      },
+      {
+        "action": "dodge",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_spire_point",
+    "name": "Spire Point",
+    "tone": "sand",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 5,
+        "tags": [
+          "pristine"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 2,
+        "all": true
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "doubleUse"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "doubleUse"
+        ]
+      },
+      {
+        "action": "dodge",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_hidden_mechanism",
+    "name": "Hidden Mechanism",
+    "tone": "sand",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "inflictPain",
+          "singleUse"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 1,
+        "tags": [
+          "quadUse"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 5,
+        "tags": [
+          "shifter"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 5,
+        "tags": [
+          "shifter"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 2,
+        "tags": [
+          "quadUse"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_causeway_blade",
+    "name": "Causeway Blade",
+    "tone": "rust",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 6
+      },
+      {
+        "action": "damage",
+        "pips": 6
+      },
+      {
+        "action": "damage",
+        "pips": 3
+      },
+      {
+        "action": "damage",
+        "pips": 3
+      },
+      {
+        "action": "block",
+        "pips": 3
+      },
+      {
+        "action": "block",
+        "pips": 3
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_tollkeeper",
+    "name": "Tollkeeper",
+    "tone": "rust",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 7,
+        "tags": [
+          "exert"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 7,
+        "tags": [
+          "exert"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 2,
+        "tags": [
+          "selfShield"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 2,
+        "tags": [
+          "selfShield"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 2
+      },
+      {
+        "action": "damage",
+        "pips": 3
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_counterweight",
+    "name": "Counterweight",
+    "tone": "rust",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 12
+      },
+      {
+        "action": "block",
+        "pips": 12
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_riot_spur",
+    "name": "Riot Spur",
+    "tone": "rust",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 9,
+        "tags": [
+          "pain"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 4,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 3
+      },
+      {
+        "action": "damage",
+        "pips": 4
+      },
+      {
+        "action": "block",
+        "pips": 7
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_gate_ram",
+    "name": "Gate Ram",
+    "tone": "rust",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "selfShield"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "selfShield"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 5,
+        "tags": [
+          "heavy"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 5,
+        "tags": [
+          "heavy"
+        ]
+      },
+      {
+        "action": "stun",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_opening_guard",
+    "name": "Opening Guard",
+    "tone": "rust",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 4,
+        "tags": [
+          "engage"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 2,
+        "tags": [
+          "engage"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "selfShield"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 4,
+        "tags": [
+          "selfShield"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 4
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_rank_steel",
+    "name": "Rank Steel",
+    "tone": "rust",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 5
+      },
+      {
+        "action": "damage",
+        "pips": 5
+      },
+      {
+        "action": "damage",
+        "pips": 3
+      },
+      {
+        "action": "damage",
+        "pips": 3
+      },
+      {
+        "action": "block",
+        "pips": 4
+      },
+      {
+        "action": "block",
+        "pips": 4
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_windwheel",
+    "name": "Windwheel",
+    "tone": "rust",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 2,
+        "all": true
+      },
+      {
+        "action": "damage",
+        "pips": 8
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 3,
+        "tags": [
+          "cleave"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_platebreaker",
+    "name": "Platebreaker",
+    "tone": "rust",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 4,
+        "tags": [
+          "bloodlust"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 4,
+        "tags": [
+          "bloodlust"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 5,
+        "tags": [
+          "steel"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 6,
+        "tags": [
+          "steel"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_rivet_chain",
+    "name": "Rivet Chain",
+    "tone": "rust",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 2,
+        "tags": [
+          "chain",
+          "cleave"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 4
+      },
+      {
+        "action": "damage",
+        "pips": 7,
+        "tags": [
+          "exert"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 7,
+        "tags": [
+          "exert"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 4
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_kiln_fist",
+    "name": "Kiln Fist",
+    "tone": "rust",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 4,
+        "tags": [
+          "steel"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "selfShield"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 2,
+        "tags": [
+          "rampage"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "rampage"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 3,
+        "tags": [
+          "selfShield"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_muster_bell",
+    "name": "Muster Bell",
+    "tone": "rust",
+    "faces": [
+      {
+        "action": "recharge",
+        "pips": 0
+      },
+      {
+        "action": "damage",
+        "pips": 4,
+        "tags": [
+          "duplicate"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 4
+      },
+      {
+        "action": "damage",
+        "pips": 4
+      },
+      {
+        "action": "block",
+        "pips": 3,
+        "tags": [
+          "smith"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_old_standard",
+    "name": "Old Standard",
+    "tone": "rust",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 5
+      },
+      {
+        "action": "damage",
+        "pips": 5
+      },
+      {
+        "action": "damage",
+        "pips": 3
+      },
+      {
+        "action": "damage",
+        "pips": 3
+      },
+      {
+        "action": "block",
+        "pips": 4
+      },
+      {
+        "action": "block",
+        "pips": 4
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_lock_hammer",
+    "name": "Lock Hammer",
+    "tone": "rust",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 8,
+        "tags": [
+          "exert"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 2,
+        "tags": [
+          "steel"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 6,
+        "tags": [
+          "heavy"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 6,
+        "tags": [
+          "heavy"
+        ]
+      },
+      {
+        "action": "stun",
+        "pips": 0
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_ford_marshal",
+    "name": "Ford Marshal",
+    "tone": "rust",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 4,
+        "tags": [
+          "focus"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 1,
+        "tags": [
+          "chain",
+          "cleave"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 6
+      },
+      {
+        "action": "block",
+        "pips": 6
+      },
+      {
+        "action": "damage",
+        "pips": 2,
+        "tags": [
+          "chain",
+          "cleave"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  },
+  {
+    "id": "die_pool_kit_waystone",
+    "name": "Waystone",
+    "tone": "rust",
+    "faces": [
+      {
+        "action": "damage",
+        "pips": 2,
+        "tags": [
+          "defy"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 3,
+        "tags": [
+          "copycat"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 5,
+        "tags": [
+          "era"
+        ]
+      },
+      {
+        "action": "damage",
+        "pips": 5,
+        "tags": [
+          "era"
+        ]
+      },
+      {
+        "action": "block",
+        "pips": 3,
+        "tags": [
+          "copycat"
+        ]
+      },
+      {
+        "action": "blank",
+        "pips": 0
+      }
+    ]
+  }
+]

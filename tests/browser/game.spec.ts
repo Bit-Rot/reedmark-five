@@ -64,8 +64,8 @@ test('narrow touch layout supports holding and targeting dice without hover tool
   const attacker = pool.combat!.rolls.find(roll => rollFace(pool, roll).target === 'enemy')!.dieId;
   await page.goto('/?route=linear&mode=pool&seed=231');
   await page.getByRole('button', { name: 'View dice bag' }).tap();
-  await expect(page.locator('[data-action="inspect"]')).toHaveCount(5);
-  await expect(page.getByText('0 remaining')).toBeVisible();
+  await expect(page.locator('[data-action="inspect"]')).toHaveCount(10);
+  await expect(page.getByText('5 remaining')).toBeVisible();
   await expect(page.locator('.placement-detail [data-slot="far"]')).toHaveAttribute('aria-label', /Blank/);
   await page.getByRole('button', { name: 'Close dice' }).tap();
   const tooltip = page.getByRole('tooltip');
@@ -258,7 +258,7 @@ test('Dice Pool opens the campaign and saves dice placed around slot hazards', a
 
   const socket = page.locator('[data-socket="' + position + '"]');
   await die(page, attack.dieId).focus();
-  await page.keyboard.press(String(position + 1));
+  await page.keyboard.press('Shift+' + (position + 1));
   await expect(socket.locator(die(page, attack.dieId))).toBeVisible();
   await action(page, 'reroll').click();
   await expect(socket.locator(die(page, attack.dieId))).toHaveAttribute('aria-disabled', 'true');
@@ -267,7 +267,7 @@ test('Dice Pool opens the campaign and saves dice placed around slot hazards', a
   await expect(socket.locator(die(page, attack.dieId))).toHaveAttribute('aria-disabled', 'true');
   expect(await page.evaluate(() => localStorage.getItem('reedmark:pool:v1'))).toBe('old linear save');
   await action(page, 'reroll').click();
-  await action(page, 'reroll').click();
+  await expect(action(page, 'reroll')).toBeDisabled();
   await expect(action(page, 'commit')).toBeEnabled();
   await action(page, 'commit').click();
   await expect(action(page, 'end')).toBeVisible();
@@ -297,7 +297,7 @@ test('Pool taking or skipping a die returns to combat rewards without an owned-d
     else await action(page, 'skip-combat-choice').click();
     await expect(main).toBeVisible();
     await expect(action(page, 'open-combat-choice')).toHaveCount(0);
-    expect((await readSave()).dice.length).toBe(take ? 6 : 5);
+    expect((await readSave()).dice.length).toBe(take ? 11 : 10);
 
     await action(page, 'collect-gold').click();
     await page.reload();
@@ -340,7 +340,7 @@ test('the Pool hamburger menu resets the saved run and returns to hero select', 
   await page.getByRole('button', { name: 'Play Moth' }).click();
   await expect(page.getByRole('heading', { name: 'Explore Reedmark' })).toBeVisible();
   const fresh = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as State, key);
-  expect([fresh.map!.turn, fresh.hp, fresh.gold, fresh.dice.length]).toEqual([0, state.maxHp, 0, 5]);
+  expect([fresh.map!.turn, fresh.hp, fresh.gold, fresh.dice.length]).toEqual([0, state.maxHp, 0, 10]);
   expect(fresh.combat).toBeNull();
   expect(fresh.offers).toEqual([]);
   expect(fresh.relics ?? []).toEqual([]);
@@ -731,7 +731,7 @@ test('Pool shop sells dice and lets players pay to remove a die on mobile', asyn
   await expect(dice.first().locator('.net-tile')).toHaveCount(6);
   await expect(page.locator('[data-shop-kind="relic"]')).toHaveCount(3);
   await expect(page.locator('[data-shop-kind="item"], [data-shop-kind="faceCopy"]')).toHaveCount(0);
-  await expect(removal).toBeDisabled();
+  await expect(removal).toBeEnabled();
   await dice.first().tap();
   await expect(dice).toHaveCount(2);
   await expect(page.locator('.gold-amount')).toHaveText('90');
@@ -749,7 +749,7 @@ test('Pool shop sells dice and lets players pay to remove a die on mobile', asyn
   await expect(dice.first()).toBeDisabled();
   await expect(removal).toHaveCount(0);
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as State, key);
-  expect(saved.dice.map(die => die.id)).toEqual(['d1', 'd2', 'd3', 'd4', 'd5']);
+  expect(saved.dice.map(die => die.id)).toEqual(['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8', 'd9', 'd10']);
   expect(saved.poolShop?.removals).toBe(1);
 });
 

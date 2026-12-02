@@ -46,6 +46,8 @@ test('Fixed Five shop stocks three distinct relics, three hero imprints, and one
 
 test('Pool sells discovery dice and one increasingly expensive removal per visit', () => {
   let state = enterShop(117, 'barbarian', 'pool');
+  assert.equal(offerTargets(state, { kind: 'remove' }).length, 10);
+  state.dice.splice(5); // Keep the historical five-die removal floor in this fixture.
   const added = () => state.offers.findIndex(offer => offer.kind === 'add');
   const removal = () => state.offers.findIndex(offer => offer.kind === 'remove');
   const reopen = () => {

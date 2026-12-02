@@ -3,6 +3,7 @@ import './face-ui.css';
 import './campaign.css';
 import './enemy.css';
 import './formation.css';
+import './pool-equipment.css';
 import { loadEnemyArt } from './enemy-art.ts';
 import { dieForIntent } from './enemy-roll.ts';
 import { enemyDieChart, enemyHazardBadge, enemyHazardLabel, enemyIntentBadge } from './enemy-ui.ts';
@@ -10,10 +11,13 @@ import { EVENTS } from './campaign-content.ts';
 import { campaignScreen } from './campaign-ui.ts';
 import { BOSS_TURNS, cycleAt } from './campaign-map.ts';
 import { CHARACTERS, DICE, FACE_IMAGE_PATHS, ITEMS, RELICS, ROOMS } from './content.ts';
-import { CAMP_HEAL, actionPreview, baseRerolls, advance, canPlaceDie, canPlay, canTakeEventOffer, chooseOffer, collectCombatReward, commitRoll, currentRoom, endTurn, eventChoiceFor, explore, incoming, intentValues, isHasted, placeDie, restoreSave, unplaceDie, usesFormation,
+import { CAMP_HEAL, actionPreview, baseRerolls, advance, canPlaceDie, canPlay, canTakeEventOffer, chooseOffer, collectCombatReward, commitRoll, currentRoom, endTurn, eventChoiceFor, explore, incoming, intentValues, isHasted, placeDie, restoreSave, unplaceDie, usesFormation, willReroll,
   faceFor, facesFor, newLinearRun, newRun, offerTargets, play, previewDie, previewUpgrade, reroll, rollFace, setHold, skipCombatChoice, startBoss, starterRelicFor } from './game.ts';
 import { dieHazards, intentHazards, slotHazards, slotLocked } from './hazards.ts';
 import { SLOTS } from './model.ts';
+import { poolShortcutDice } from './formation.ts';
+import { hasEffect } from './pool-equipment.ts';
+import { canManageEquipment, equipmentFor, equipmentOwner, looseEquipment, markEquipmentSeen, moveEquipment, reorderBag } from './pool-equipment.ts';
 import type { Die, EnemyHazard, Face, Offer, Relic, Roll, Slot, State, Target, Variant } from './model.ts';
 import { EFFECTS, faceImageUrl, loadEffectImages, loadFaceImages } from './effects.ts';
 import { art, Battlefield } from './scene.ts';
@@ -86,12 +90,13 @@ interface Drag {
   ghost?: HTMLElement;
 }
 let drag: Drag | null = null;
+let equipmentDrag: { id: string; pointer: number; x: number; y: number; ghost?: HTMLElement; over?: HTMLElement } | null = null;
 let battleTap: { button: HTMLButtonElement; pointer: number; x: number; y: number } | null = null;
 const battleTapActions = new Set(['die', 'target', 'reroll', 'commit', 'end', 'hazard-details', 'enemy-die']);
 
 let inspection: { node: HTMLElement; anchor: HTMLElement } | null = null;
 let inspectionPress: { anchor: HTMLElement; pointer: number; x: number; y: number; timer: number; opened: boolean } | null = null;
-const tooltips = new FaceTooltips(root, () => rolling || !!drag?.started);
+const tooltips = new FaceTooltips(root, () => rolling || !!drag?.started || !!equipmentDrag?.ghost);
 
 function save(): void {
   if (seeded || choosing) return;
@@ -156,6 +161,14 @@ function hud(): HTMLElement {
     ? button('relic-hud relic-inventory-button', 'relic-ledger', 'View owned relics', effectIcon('frenzy'), String(ownedRelics))
     : null;
   const kit = button('icon-button', 'ledger', variant === 'pool' ? 'View dice bag' : 'View dice kit', '◫');
+  kit.dataset.focus = 'dice-bag';
+  if (variant === 'pool' && state.equipment?.unread) {
+    kit.dataset.newEquipment = 'true';
+    kit.setAttribute('aria-label', 'View dice bag, new equipment');
+    const dot = element('span', 'equipment-dot');
+    dot.setAttribute('aria-hidden', 'true');
+    kit.append(dot);
+  }
   const menuButton = button('icon-button', 'menu', 'Game menu', variant === 'pool' ? '☰' : '⚙');
   menuButton.setAttribute('aria-expanded', String(menu));
   menuButton.dataset.focus = 'game-menu';
@@ -216,14 +229,18 @@ function worldLayer(): HTMLElement {
         enemy.burn ? burnChip(enemy.burn) : null,
         enemy.vulnerable ? effectChip('vulnerable', enemy.vulnerable) : null,
         enemy.weak ? effectChip('weak', enemy.weak) : null,
+        combat.faceTurn?.stunned?.includes(enemy.id) ? effectChip('stun', '') : null,
+        combat.faceTurn?.enemyPain?.[enemy.id] ? effectChip('inflictPain', combat.faceTurn.enemyPain[enemy.id]) : null,
       ),
     ));
     const actor = element('div', 'enemy-actor', target, enemyIntents);
     actor.dataset.actorFrame = enemy.id;
     world.append(actor);
   }
+  const shortcuts = variant === 'pool' ? poolShortcutDice(combat) : [];
   combat.rolls.forEach(roll => {
     if (roll.held || roll.used) return;
+    const shortcut = shortcuts.indexOf(roll.dieId) + 1;
     const die = owned(roll.dieId);
     const identity = DICE[die.template];
     const face = rollFace(state, roll);
@@ -232,13 +249,16 @@ function worldLayer(): HTMLElement {
     const label = faceText(face, roll.boost);
     const compact = variant === 'pool';
     const preview = element('span', compact ? 'cube-tag formation-die-tag' : 'cube-tag',
+      shortcut ? element('kbd', 'die-shortcut', String(shortcut)) : null,
       compact ? chips(face, roll.boost) : chips(face, roll.boost, 'labels'),
       hazards.length ? element('span', 'formation-die-hazards', ...hazards.map(hazardChip)) : null,
       position ? element('small', '', position) : null);
     const dieButton = button(`stage-cube tone-${identity.tone}`, 'die', position ? `${label}, ${position}` : label,
       element('span', 'world-face', faceEmblem(face)), preview);
     if (ordered()) dieButton.setAttribute('aria-description',
-      ['Tap to hold, drag to arrange, or press a number from 1 to 5.', ...hazards.map(hazardLabel)].join(' '));
+      [variant === 'pool' ? (shortcut ? 'Press ' + shortcut + ' or tap to hold.' : 'Tap to hold.') + ' Drag to arrange.'
+        : 'Tap to hold, drag to arrange, or press a number from 1 to 5.', ...hazards.map(hazardLabel)].join(' '));
+    if (shortcut) dieButton.setAttribute('aria-keyshortcuts', String(shortcut));
     dieButton.dataset.worldDie = roll.dieId;
     dieButton.dataset.die = roll.dieId;
     dieButton.dataset.inspectDie = roll.dieId;
@@ -266,10 +286,12 @@ function tray(): HTMLElement | null {
   if (state.phase !== 'battle' || !state.combat) return null;
   const combat = state.combat;
   const playing = combat.phase === 'play';
+  const shortcuts = variant === 'pool' ? poolShortcutDice(combat) : [];
   const rack = element('div', ordered() ? 'rack formation-rack' : 'rack');
   if (!ordered()) rack.dataset.hold = 'true';
   rack.setAttribute('aria-label', 'Dice sockets');
   const rolls = ordered() ? combat.formation!.map(placement => placement ? current(placement.dieId) : undefined) : combat.rolls;
+  const showSpent = variant === 'pool' && playing && combat.rolls.some(roll => !roll.used && hasEffect(rollFace(state, roll), 'recharge'));
   rolls.forEach((roll, index) => {
     const held = !!roll?.held;
     const spent = !!roll?.used;
@@ -279,7 +301,7 @@ function tray(): HTMLElement | null {
     if (sealed) slot.classList.add(ordered() ? 'is-slot-locked' : 'enemy-sealed-slot');
     if (positionLocked) slot.classList.add('is-position-locked');
     if (!ordered()) slot.dataset.hold = 'true';
-    if (!roll || !held || spent) {
+    if (!roll || !held || (spent && !showSpent)) {
       slot.append(element('span', 'socket-seal', spent ? '·' : '◇'));
     } else {
       const die = owned(roll.dieId);
@@ -298,11 +320,21 @@ function tray(): HTMLElement | null {
             : position ? element('small', 'slot-tag', position) : null,
           hazards.length ? element('span', 'formation-die-hazards', ...hazards.map(hazardChip)) : null)
           : position ? element('small', 'slot-tag', position) : null);
+      const shortcut = shortcuts.indexOf(roll.dieId) + 1;
+      if (shortcut && !positionLocked) {
+        seated.setAttribute('aria-keyshortcuts', String(shortcut));
+        if (!playing) seated.prepend(element('kbd', 'die-shortcut', String(shortcut)));
+      }
       seated.dataset.die = roll.dieId;
       seated.dataset.inspectDie = roll.dieId;
       helpOn(seated, face, roll.boost);
       seated.dataset.focus = roll.dieId;
       if (playing) {
+        if (spent) {
+          seated.dataset.spentDie = 'true';
+          seated.setAttribute('aria-disabled', 'true');
+          seated.setAttribute('aria-label', 'Spent ' + description);
+        }
         seated.dataset.targetKind = 'die';
         seated.dataset.targetId = roll.dieId;
         if (sealed && slotLocked(combat, index, face)) {
@@ -313,7 +345,9 @@ function tray(): HTMLElement | null {
         seated.setAttribute('aria-disabled', 'true');
         seated.setAttribute('aria-description', 'Reroll locked this die in its slot.');
       } else if (ordered()) {
-        seated.setAttribute('aria-description', 'Tap to release, or drag or press a number from 1 to 5 to move.');
+        seated.setAttribute('aria-description', variant === 'pool'
+          ? (shortcut ? 'Press ' + shortcut + ' or tap to release.' : 'Tap to release.') + ' Drag or use Shift and a number key to move.'
+          : 'Tap to release, or drag or press a number from 1 to 5 to move.');
       }
       slot.append(seated);
     }
@@ -347,7 +381,7 @@ function tray(): HTMLElement | null {
     const left = combat.rerolls;
     const re = button('control control--secondary', 'reroll', `Reroll, ${left} left`,
       element('span', '', '↻'), 'Reroll', element('kbd', '', '' + left));
-    re.disabled = rolling || !left || combat.rolls.every(roll => roll.held);
+    re.disabled = rolling || !left || !combat.rolls.some(roll => willReroll(state, roll));
     const lock = button('control control--primary', 'commit', 'Commit dice', 'Commit');
     lock.disabled = rolling;
     commands.append(re, lock);
@@ -565,6 +599,11 @@ function renderCombatRewards(): HTMLElement {
     list.append(button('offer-card combat-reward', 'collect-gold', 'Collect ' + rewards.gold + ' gold',
       shopPrice(rewards.gold), element('strong', '', 'Gold')));
   }
+  if (rewards.equipment) {
+    const equipment = equipmentFor(rewards.equipment)!;
+    list.append(button('offer-card combat-reward', 'collect-equipment', 'Collect ' + equipment.name,
+      effectIcon(equipment.icon), element('span', '', element('strong', '', equipment.name), element('small', '', equipment.description))));
+  }
   if (rewards.relic) {
     const relic = RELICS[rewards.relic];
     list.append(button('offer-card combat-reward', 'collect-relic', 'Collect ' + relic.name,
@@ -779,26 +818,78 @@ function renderRelics(): HTMLElement {
   return element('div', 'overlay', pane);
 }
 
+function equipmentChip(id: string): HTMLButtonElement {
+  const item = equipmentFor(id)!;
+  const node = button('equipment-chip', 'equipment-details', item.name, effectIcon(item.icon), item.name);
+  node.dataset.equipment = id;
+  node.dataset.focus = 'gear-' + id;
+  node.setAttribute('aria-haspopup', 'dialog');
+  if (canManageEquipment(state)) node.dataset.equipDraggable = 'true';
+  return node;
+}
+
+function equipmentBag(die: Die): HTMLElement {
+  const title = element('h2', '', dieLabel(die.id) + ' equipment');
+  const position = state.dice.indexOf(die);
+  const edit = canManageEquipment(state);
+  const controls = edit ? element('div', 'equipment-order-controls') : null;
+  if (controls) for (const [step, label] of [[-1, 'Move up'], [1, 'Move down']] as const) {
+    const reorder = button('subtle', 'bag-order', label, label);
+    reorder.dataset.direction = String(step);
+    reorder.dataset.id = die.id;
+    reorder.dataset.focus = 'order-' + step;
+    reorder.disabled = position + step < 0 || position + step >= state.dice.length;
+    controls.append(reorder);
+  }
+  const slots = element('div', 'equipment-slots');
+  for (const index of [0, 1] as const) {
+    const id = die.equipment?.[index];
+    const slot = id ? equipmentChip(id) : element('span', 'equipment-chip equipment-chip--empty', 'Slot ' + (index + 1));
+    slot.setAttribute('aria-label', 'Slot ' + (index + 1) + ', ' + (id ? equipmentFor(id)!.name : 'empty'));
+    if (edit) {
+      slot.dataset.equipDie = die.id;
+      slot.dataset.equipSlot = String(index);
+    }
+    slots.append(slot);
+  }
+  const loose = looseEquipment(state);
+  const looseList = element('div', 'loose-equipment',
+    ...(loose.length ? loose.map(equipmentChip) : [element('p', 'menu-note', 'No unequipped items.')]));
+  looseList.setAttribute('aria-label', 'Unequipped items');
+  if (edit) looseList.dataset.equipLoose = 'true';
+  return element('section', 'equipment-bag',
+    element('div', 'equipment-row-heading', title, controls),
+    slots,
+    !edit && state.phase === 'battle' ? caption('Equipment is locked during combat.') : null,
+    element('div', 'equipment-row-heading', element('h2', '', 'Unequipped items')),
+    looseList);
+}
+
 function renderLedger(): HTMLElement {
-  const pane = sheet(variant === 'pool' ? 'Dice bag' : 'Dice kit', button('subtle', 'ledger', 'Close dice', 'Close'));
-  const remaining = state.combat?.bag;
+  const close = button('subtle', 'ledger', 'Close dice', 'Close');
+  close.dataset.focus = 'close-dice-bag';
+  const pane = sheet(variant === 'pool' ? 'Dice bag' : 'Dice kit', close);
+  if (variant === 'pool') {
+    pane.setAttribute('role', 'dialog');
+    pane.setAttribute('aria-label', 'Dice bag');
+  }
+  const remaining = state.phase === 'battle' ? state.combat?.bag : undefined;
   const drawn = new Set(state.combat?.rolls.filter(roll => !roll.used).map(roll => roll.dieId));
-  const order = variant === 'pool' && remaining ? [...state.dice].sort((a, b) => {
-    const category = (id: string) => remaining.includes(id) ? 0 : drawn.has(id) ? 1 : 2;
-    return category(a.id) - category(b.id);
-  }) : state.dice;
   const row = element('div', 'die-picker');
-  for (const die of order) {
+  for (const die of state.dice) {
     const entry = DICE[die.template];
     const status = variant === 'fixed' || !remaining ? '' : remaining.includes(die.id) ? '◇' : drawn.has(die.id) ? '◈' : '·';
     const pick = button(`picker tone-${entry.tone}${ledgerDie === die.id ? ' is-selected' : ''}`, 'inspect', dieLabel(die.id), status, dieNumber(die.id));
     pick.dataset.id = die.id;
     pick.dataset.inspectDie = die.id;
     pick.dataset.focus = `inspect-${die.id}`;
+    if (variant === 'pool' && canManageEquipment(state)) pick.dataset.equipDie = die.id;
     row.append(pick);
   }
-  const displayed = state.dice.find(die => die.id === ledgerDie) ?? order[0];
-  pane.append(row, element('div', 'placement-detail', faceNet(displayed, undefined, true, state.phase === 'battle' ? state : undefined)));
+  const displayed = state.dice.find(die => die.id === ledgerDie) ?? state.dice[0];
+  pane.append(row);
+  if (variant === 'pool') pane.append(equipmentBag(displayed));
+  pane.append(element('div', 'placement-detail', faceNet(displayed, undefined, true, state.phase === 'battle' || variant === 'pool' ? state : undefined)));
   if (variant === 'pool' && remaining) {
     pane.append(element('div', 'ledger-counts', caption(`${remaining.length} remaining`), caption(`${state.dice.length} owned`)));
   }
@@ -812,7 +903,7 @@ function renderSelect(): HTMLElement {
     return choice;
   });
   return element('div', 'overlay', element('section', 'sheet select',
-    element('h1', '', 'Choose your hero'), caption('Five dice to start'), element('div', 'character-list', ...choices)));
+    element('h1', '', 'Choose your hero'), caption(variant === 'pool' ? 'Ten dice to start' : 'Five dice to start'), element('div', 'character-list', ...choices)));
 }
 
 function renderMenu(): HTMLElement {
@@ -877,6 +968,7 @@ function positionWorld(): void {
 function render(animate: ReadonlySet<string> = new Set(), lead = 0): void {
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focus : null;
   view.toggleAttribute('data-formation', !choosing && ordered());
+  view.toggleAttribute('data-panel-open', !!ledger || menu);
   closeInspection();
   tooltips.hide();
   if (choosing) {
@@ -924,6 +1016,7 @@ function paintTargets(id: string | null, pointed?: HTMLElement): void {
     const target = targetFor(node);
     const legal = !!id && !ledger && !menu && canPlay(state, id, target);
     node.classList.toggle('is-legal', legal);
+    if (node.dataset.spentDie) node.setAttribute('aria-disabled', String(!legal));
     const doubled = legal && fullHealthStrike && target.kind === 'enemy'
       && state.combat?.enemies.some(enemy => enemy.id === target.id && enemy.hp === enemy.maxHp);
     node.toggleAttribute('data-full-health-bonus', !!doubled);
@@ -953,10 +1046,19 @@ function paintTargets(id: string | null, pointed?: HTMLElement): void {
     if (old.burn !== next.burn) labels.push(`♨ +${(next.burn ?? 0) - (old.burn ?? 0)} Burn`);
     if (old.vulnerable !== next.vulnerable) labels.push(`⚠ +${next.vulnerable - old.vulnerable}`);
     if (old.weak !== next.weak) labels.push(`▾ +${next.weak - old.weak}`);
+    if (playResult.faceTurn?.stunned?.includes(old.id) && !existing.faceTurn?.stunned?.includes(old.id)) labels.push('Stunned');
+    const pain = (playResult.faceTurn?.enemyPain?.[old.id] ?? 0) - (existing.faceTurn?.enemyPain?.[old.id] ?? 0);
+    if (pain) labels.push(`✢ +${pain} Pain`);
   } else if (target.kind === 'die') {
     const old = existing.rolls.find(roll => roll.dieId === target.id)!;
     const next = playResult.rolls.find(roll => roll.dieId === target.id)!;
-    labels.push(`✚ +${next.boost - old.boost}`);
+    const boost = next.boost - old.boost;
+    const honed = (playResult.equipment?.fightBoost?.[target.id!] ?? 0) - (existing.equipment?.fightBoost?.[target.id!] ?? 0);
+    if (boost) labels.push(`✚ +${boost}`);
+    if (honed) labels.push(`✚ +${honed} for this fight`);
+    const smith = (playResult.faceTurn?.smith?.[target.id!] ?? 0) - (existing.faceTurn?.smith?.[target.id!] ?? 0);
+    if (smith) labels.push(`✚ +${smith} this turn`);
+    if (old.used && !next.used) labels.push('Refreshed');
   }
   if (existing.guard !== playResult.guard) labels.push(`⬟ ${playResult.guard > existing.guard ? '+' : '−'}${Math.abs(playResult.guard - existing.guard)}`);
   if (existing.ward !== playResult.ward) labels.push(`◒ +${playResult.ward - existing.ward}`);
@@ -1076,6 +1178,57 @@ function inspectAnchor(target: EventTarget | null): HTMLElement | null {
   return target instanceof Element ? target.closest<HTMLElement>(INSPECT_TARGET) : null;
 }
 
+function inspectEquipment(anchor: HTMLElement, id: string): void {
+  const item = equipmentFor(id);
+  if (!item) return;
+  const content = element('div', '', element('div', 'equipment-description', effectIcon(item.icon), element('p', '', item.description)));
+  if (canManageEquipment(state)) {
+    const equipped = equipmentOwner(state, id);
+    const picker = element('select', '');
+    const display = state.dice.find(die => die.id === ledgerDie) ?? state.dice[0];
+    for (const die of state.dice) {
+      const group = element('optgroup', '');
+      group.label = dieLabel(die.id);
+      for (const slot of [0, 1] as const) {
+        const occupant = die.equipment?.[slot];
+        const option = element('option', '', dieLabel(die.id) + ', slot ' + (slot + 1)
+          + (occupant ? ' · ' + equipmentFor(occupant)!.name : ' · Empty'));
+        option.value = die.id + '#' + slot;
+        option.disabled = occupant === id;
+        group.append(option);
+      }
+      picker.append(group);
+    }
+    const slot = [0, 1].find(index => !display.equipment?.[index]) ?? (equipped?.die.id === display.id ? 1 - equipped.slot : 0);
+    picker.value = display.id + '#' + slot;
+    const action = button('control control--primary', 'equipment-move-submit', equipped ? 'Move item' : 'Equip item', equipped ? 'Move' : 'Equip');
+    const form = element('form', 'equipment-form', element('label', '', caption('Destination'), picker), action);
+    action.type = 'submit';
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const [dieId, targetSlot] = picker.value.split('#');
+      if (targetSlot === '0' || targetSlot === '1') changeEquipment(id, { dieId, slot: targetSlot === '0' ? 0 : 1 });
+    });
+    if (equipped) {
+      const remove = button('control', 'equipment-remove', 'Unequip item', 'Unequip');
+      remove.type = 'button';
+      remove.addEventListener('click', () => changeEquipment(id));
+      form.append(remove);
+    }
+    content.append(form);
+  }
+  showInspection(element('dialog', 'die-inspection equipment-inspection'), anchor, item.name, item.name, content, 'Close item description');
+}
+
+function changeEquipment(id: string, to?: { dieId: string; slot: 0 | 1 }): void {
+  if (!moveEquipment(state, id, to)) return;
+  if (to) ledgerDie = to.dieId;
+  save();
+  tell(to ? 'Equipped ' + equipmentFor(id)!.name + ' on ' + dieLabel(to.dieId) + '.' : 'Unequipped ' + equipmentFor(id)!.name + '.');
+  render();
+  [...view.querySelectorAll<HTMLElement>('[data-equipment]')].find(node => node.dataset.equipment === id)?.focus({ preventScroll: true });
+}
+
 function openInspection(anchor: HTMLElement, options: { keyboard?: boolean; modal?: boolean } = {}): void {
   const itemId = anchor.dataset.inspectItem;
   const die = state.dice.find(entry => entry.id === anchor.dataset.inspectDie);
@@ -1089,7 +1242,7 @@ function openInspection(anchor: HTMLElement, options: { keyboard?: boolean; moda
   } else if (die) {
     title = dieLabel(die.id) + ' layout';
     heading = battle ? 'Die faces' : dieLabel(die.id) + ' faces';
-    net = faceNet(die, undefined, true, battle ? state : undefined);
+    net = faceNet(die, undefined, true, battle || variant === 'pool' ? state : undefined);
   } else return;
 
   const panel = battle && !options.modal ? element('section', 'die-inspection') : element('dialog', 'die-inspection');
@@ -1222,17 +1375,23 @@ function autoCommit(): boolean {
 function toggleDie(id: string): void {
   const combat = state.combat;
   const roll = current(id);
-  if (!combat || !roll || roll.used) return;
+  if (state.phase !== 'battle' || !combat || !roll) return;
   if (combat.phase === 'roll') {
-    if (setHold(state, id, !roll.held)) {
+    if (!roll.used && setHold(state, id, !roll.held)) {
       save();
       render();
     }
-  } else if (selected && selected !== id && canPlay(state, selected, { kind: 'die', id })) {
+    return;
+  }
+
+  const face = rollFace(state, roll);
+  const position = combat.formation?.findIndex(slot => slot?.dieId === id) ?? combat.rolls.indexOf(roll);
+  if (slotLocked(combat, position, face)) return;
+  if (selected && selected !== id && canPlay(state, selected, { kind: 'die', id })) {
     apply(selected, { kind: 'die', id });
-  } else {
+  } else if (!roll.used && face.target !== 'none') {
     // Faces that need no aiming (self or all enemies) are used the moment they are chosen.
-    const aim = automaticTarget(rollFace(state, roll));
+    const aim = automaticTarget(face);
     if (aim && canPlay(state, id, aim)) {
       selected = null;
       apply(id, aim);
@@ -1257,6 +1416,7 @@ function restart(): void {
   rolling = false;
   cancelInspectionPress();
   clearDrag();
+  clearEquipmentDrag();
   battleTap = null;
   suppressClickUntil = 0;
   menu = false;
@@ -1321,7 +1481,22 @@ view.addEventListener('click', event => {
     ledger = ledger === panel ? null : panel;
     ledgerDie = state.dice[0].id;
     selected = null;
+    if (variant === 'pool' && ledger === 'dice' && markEquipmentSeen(state)) save();
     render();
+    if (panel === 'dice') view.querySelector<HTMLElement>(ledger ? '[data-focus="close-dice-bag"]' : '[data-focus="dice-bag"]')?.focus({ preventScroll: true });
+    return;
+  }
+  if (ledger === 'dice' && action === 'equipment-details') {
+    inspectEquipment(node, node.dataset.equipment!);
+    return;
+  }
+  if (ledger === 'dice' && action === 'bag-order') {
+    const id = node.dataset.id!;
+    if (reorderBag(state, id, node.dataset.direction === '-1' ? -1 : 1)) {
+      tell(dieLabel(id) + ' moved.');
+      save();
+      render();
+    }
     return;
   }
   if (action === 'inspect-reward') {
@@ -1356,7 +1531,7 @@ view.addEventListener('click', event => {
   } else if (action === 'die') toggleDie(node.dataset.die!);
   else if (action === 'target' && selected) apply(selected, targetFor(node));
   else if (action === 'reroll') {
-    const active = state.combat?.rolls.filter(roll => !roll.held).map(roll => roll.dieId) ?? [];
+    const active = state.combat?.rolls.filter(roll => willReroll(state, roll)).map(roll => roll.dieId) ?? [];
     if (reroll(state)) {
       save();
       tell(`Rerolled ${active.length} dice. ${state.combat?.events.join('. ') ?? ''}`.trim());
@@ -1374,8 +1549,8 @@ view.addEventListener('click', event => {
   } else if (action === 'skip-combat-choice' && skipCombatChoice(state)) {
     offerIndex = null;
     transition('reward', 0);
-  } else if (action === 'collect-gold' || action === 'collect-relic') {
-    const kind = action === 'collect-gold' ? 'gold' : 'relic';
+  } else if (action === 'collect-gold' || action === 'collect-relic' || action === 'collect-equipment') {
+    const kind = action === 'collect-gold' ? 'gold' : action === 'collect-relic' ? 'relic' : 'equipment';
     if (collectCombatReward(state, kind)) {
       tell(node.getAttribute('aria-label')!.replace('Collect ', 'Collected ') + '.');
       transition('reward', 0);
@@ -1438,6 +1613,11 @@ view.addEventListener('click', event => {
 });
 
 view.addEventListener('pointerdown', event => {
+  if (ledger === 'dice' && event.isPrimary && event.button === 0 && canManageEquipment(state)) {
+    const item = (event.target as HTMLElement).closest<HTMLElement>('[data-equip-draggable]');
+    if (item) equipmentDrag = { id: item.dataset.equipment!, pointer: event.pointerId, x: event.clientX, y: event.clientY };
+    return;
+  }
   if (rolling || ledger || menu || event.button !== 0 || drag) return;
   const element = event.target as HTMLElement;
   if (ordered() && state.phase === 'battle' && event.isPrimary && event.pointerType === 'touch') {
@@ -1454,6 +1634,76 @@ view.addEventListener('pointerdown', event => {
   else if (id && current(id) && !current(id)?.used && dieButton.getAttribute('aria-disabled') !== 'true') source = { kind: 'die', id };
   else return;
   drag = { source, pointer: event.pointerId, x: event.clientX, y: event.clientY, started: false };
+});
+
+function equipmentDropTarget(x: number, y: number): HTMLElement | undefined {
+  return document.elementsFromPoint(x, y)
+    .map(node => node.closest<HTMLElement>('[data-equip-die], [data-equip-loose]'))
+    .find((node): node is HTMLElement => !!node);
+}
+
+function clearEquipmentDrag(): typeof equipmentDrag {
+  const prior = equipmentDrag;
+  equipmentDrag = null;
+  prior?.ghost?.remove();
+  prior?.over?.classList.remove('equipment-drop-target');
+  return prior;
+}
+
+document.addEventListener('pointermove', event => {
+  const ready = equipmentDrag;
+  if (!ready || ready.pointer !== event.pointerId) return;
+  if (!ready.ghost) {
+    if (Math.hypot(event.clientX - ready.x, event.clientY - ready.y) < 8) return;
+    const item = equipmentFor(ready.id)!;
+    tooltips.hide();
+    ready.ghost = element('div', 'equipment-chip equipment-drag-ghost', effectIcon(item.icon), item.name);
+    ready.ghost.setAttribute('aria-hidden', 'true');
+    root.append(ready.ghost);
+    view.setPointerCapture(event.pointerId);
+  }
+  ready.ghost.style.left = event.clientX + 'px';
+  ready.ghost.style.top = event.clientY + 'px';
+  ready.over?.classList.remove('equipment-drop-target');
+  ready.over = equipmentDropTarget(event.clientX, event.clientY);
+  ready.over?.classList.add('equipment-drop-target');
+});
+
+document.addEventListener('pointerup', event => {
+  if (equipmentDrag?.pointer !== event.pointerId) return;
+  const ready = clearEquipmentDrag();
+  if (!ready || ledger !== 'dice') return;
+  if (!ready.ghost) {
+    // A touch sequence immediately after a drag may produce a pointerup without a click.
+    if (event.pointerType === 'touch') {
+      const item = (event.target as HTMLElement).closest<HTMLElement>('[data-equip-draggable]');
+      if (item?.dataset.equipment === ready.id) {
+        suppressClickUntil = performance.now() + 400;
+        inspectEquipment(item, ready.id);
+      }
+    }
+    return;
+  }
+  suppressClickUntil = performance.now() + 400;
+  const target = equipmentDropTarget(event.clientX, event.clientY);
+  if (!target || !canManageEquipment(state)) return;
+  if (target.hasAttribute('data-equip-loose')) {
+    changeEquipment(ready.id);
+  } else {
+    const dieId = target.dataset.equipDie!;
+    const die = owned(dieId);
+    const slot = target.dataset.equipSlot !== undefined
+      ? Number(target.dataset.equipSlot)
+      : [0, 1].find(index => !die.equipment?.[index]);
+    if (slot === 0 || slot === 1) changeEquipment(ready.id, { dieId, slot });
+    else {
+      ledgerDie = dieId;
+      render();
+    }
+  }
+});
+document.addEventListener('pointercancel', event => {
+  if (equipmentDrag?.pointer === event.pointerId) clearEquipmentDrag();
 });
 
 function formationSlotAt(x: number, y: number, id: string): HTMLElement | undefined {
@@ -1578,7 +1828,7 @@ document.addEventListener('pointerup', event => {
 
 document.addEventListener('pointercancel', () => { battleTap = null; clearDrag(); paintTargets(selected); });
 view.addEventListener('pointerleave', () => { if (!drag) paintedClear(); });
-window.addEventListener('blur', () => { battleTap = null; cancelInspectionPress(); clearDrag(); paintTargets(selected); });
+window.addEventListener('blur', () => { battleTap = null; cancelInspectionPress(); clearDrag(); clearEquipmentDrag(); paintTargets(selected); });
 view.addEventListener('focusin', event => {
   if (!(event.target instanceof HTMLElement)) return;
   const imprintTarget = event.target.closest<HTMLElement>('[data-imprint-target]');
@@ -1595,19 +1845,42 @@ document.addEventListener('keydown', event => {
     }
     return;
   }
-  if (ordered() && state.combat?.phase === 'roll' && !rolling && !menu && !ledger && !inspection && !drag && /^[1-5]$/.test(event.key)) {
-    const id = (document.activeElement as HTMLElement | null)?.dataset.die;
-    if (id) {
-      event.preventDefault();
-      arrangeDie(id, Number(event.key) - 1);
+  const combat = state.combat;
+  if (state.phase === 'battle' && ordered() && combat && !rolling && !choosing && !menu && !ledger
+    && !inspection && !drag && !equipmentDrag && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey
+    && !(event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest('input, textarea, select')))) {
+    const placement = variant === 'pool' && event.shiftKey ? /^Digit([1-5])$/.exec(event.code) : null;
+    if (placement && combat.phase === 'roll') {
+      const id = (document.activeElement as HTMLElement | null)?.dataset.die;
+      if (id) {
+        event.preventDefault();
+        arrangeDie(id, Number(placement[1]) - 1);
+      }
+      return;
     }
-    return;
+    const digit = /^[1-5]$/.test(event.key) ? event.key
+      : variant === 'pool' ? /^Numpad([1-5])$/.exec(event.code)?.[1] : undefined;
+    if (digit) {
+      const index = Number(digit) - 1;
+      if (variant === 'pool' && !event.shiftKey) {
+        event.preventDefault();
+        const id = poolShortcutDice(combat)[index];
+        if (id) toggleDie(id);
+      } else if (variant === 'fixed' && combat.phase === 'roll') {
+        const id = (document.activeElement as HTMLElement | null)?.dataset.die;
+        if (id) {
+          event.preventDefault();
+          arrangeDie(id, index);
+        }
+      }
+      return;
+    }
   }
   if (event.key !== 'Escape') return;
   tooltips.hide();
   if (inspection) { event.preventDefault(); closeInspection(true); return; }
   if (menu) { menu = false; confirmingAbandon = false; render(); }
-  else if (ledger) { ledger = null; render(); }
+  else if (ledger) { ledger = null; clearEquipmentDrag(); render(); view.querySelector<HTMLElement>('[data-focus="dice-bag"]')?.focus({ preventScroll: true }); }
   else if (offerIndex !== null) { offerIndex = null; rewardDie = null; render(); }
   else if (combatChoiceOpen) { combatChoiceOpen = false; render(); }
   else { selected = null; clearDrag(); paintTargets(null); }
