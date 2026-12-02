@@ -161,13 +161,14 @@ test('matched seeds share enemy dice across variants and valid saves round-trip'
   assert.deepEqual(JSON.parse(JSON.stringify(b)), b);
 });
 
-test('battle, Workshop and Shop items draw only from the selected character’s pool', () => {
+test('battle, Workshop and Shop draw from the selected hero and include Orden in Dice Pool', () => {
   for (const character of ['barbarian', 'thief', 'moth']) {
     const pool = DATA.items.filter(item => item.rewardCharacter === character);
     assert(pool.length >= 3);
     assert.deepEqual(new Set(pool.map(item => item.rarity)), new Set(['common', 'uncommon', 'rare']));
-    const eligible = new Set(pool.map(item => item.id));
     for (const variant of ['fixed', 'pool'] as const) {
+      const eligible = new Set(DATA.items.filter(item => item.rewardCharacter === character
+        || (variant === 'pool' && item.rewardCharacter === 'orden')).map(item => item.id));
       for (let seed = 1; seed <= 10; seed++) {
         for (const [index, room] of ROOMS.entries()) {
           if (room.type === 'camp' || (room.type === 'battle' && room.rank === 'boss')) continue;
@@ -193,6 +194,24 @@ test('battle, Workshop and Shop items draw only from the selected character’s 
   }
 });
 
+test('all five rare Orden imprints can drop from Dice Pool bosses', () => {
+  const seen = new Set<string>();
+  const expected = Object.keys(ITEMS).filter(id => ITEMS[id].rewardCharacter === 'orden' && ITEMS[id].rarity === 'rare');
+  for (let seed = 1; seed <= 80; seed++) {
+    const state = newRun('pool', Math.imul(seed, 0x9e3779b1) >>> 0);
+    state.phase = 'reward';
+    state.room = ROOMS.length - 2;
+    assert(advance(state));
+    const combat = state.combat!;
+    combat.intents = [];
+    combat.enemies[0].seep = combat.enemies[0].hp;
+    assert(commitRoll(state) && endTurn(state));
+    const item = state.bossSpoils!.item!;
+    if (ITEMS[item].rewardCharacter === 'orden') seen.add(item);
+  }
+  assert.deepEqual([...seen].sort(), expected.sort());
+});
+
 test('Bellroot awards a rare hero item and a rare relic without delaying victory', () => {
   for (const variant of ['fixed', 'pool'] as const) {
     const state = newRun(variant, 231, 'moth');
@@ -207,7 +226,8 @@ test('Bellroot awards a rare hero item and a rare relic without delaying victory
     assert.deepEqual(state.offers, []);
     const { item, relic } = state.bossSpoils!;
     assert(item && relic);
-    assert.equal(ITEMS[item].rewardCharacter, 'moth');
+    const heroes = variant === 'pool' ? ['moth', 'orden'] : ['moth'];
+    assert(heroes.includes(ITEMS[item].rewardCharacter!));
     assert.equal(ITEMS[item].rarity, 'rare');
     assert.equal(RELICS[relic].rarity, 'rare');
   }

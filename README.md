@@ -45,7 +45,7 @@ The first two boss victories restore full HP, grant a rare relic, and offer a ra
 
 Every hero starts with two Swords, two Shields, and one Sidearm. Their Damage and Block faces have pip values of 4, 3, 2, 2, and 1. Each die has a blank rightmost face. Each combat turn draws five from the bag and gives you three rerolls. Drag any rolled die into a numbered slot or focus it and press **1–5**. Reroll locks placed dice into their slots. Commit fills any open slots and lets you play in any order. The slot markers show where enemy hazards will apply.
 
-Fight rewards offer a choice of two new dice or one imprint. Each die takes one permanent imprint. Camps offer a die transformation and removal alongside the usual rest and face upgrade. Removing a die keeps at least five in the bag.
+Fight rewards offer a choice of two new dice or one imprint. Each die takes one permanent imprint. Orden’s twenty imprints are available to every Dice Pool hero alongside their own items. Rolled dice show their effect icons and amounts beneath each die. Use the hamburger menu’s **Reset run** to clear the current run and choose a hero again. Camps offer a die transformation and removal alongside the usual rest and face upgrade. Removing a die keeps at least five in the bag.
 
 ## Orden
 

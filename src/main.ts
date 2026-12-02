@@ -67,7 +67,7 @@ let selected: string | null = null;
 let offerIndex: number | null = null;
 let rewardDie: string | null = null;
 let ledger: 'dice' | 'relics' | null = null;
-/** The gear menu is open; `confirmingAbandon` is the second step of abandoning the run. */
+/** The game menu is open. Fixed Five confirms before abandoning a run. */
 let menu = false;
 let confirmingAbandon = false;
 let ledgerDie: string | null = null;
@@ -155,8 +155,10 @@ function hud(): HTMLElement {
     ? button('relic-hud relic-inventory-button', 'relic-ledger', 'View owned relics', effectIcon('frenzy'), String(ownedRelics))
     : null;
   const kit = button('icon-button', 'ledger', variant === 'pool' ? 'View dice bag' : 'View dice kit', '◫');
-  const gear = button('icon-button', 'menu', 'Game menu', '⚙');
-  return element('header', 'hud', identity, path, element('div', 'hud-right', element('div', 'hud-stats', health, element('div', 'gold-and-relics', gold, relicsButton), relicHud), kit, gear));
+  const menuButton = button('icon-button', 'menu', 'Game menu', variant === 'pool' ? '☰' : '⚙');
+  menuButton.setAttribute('aria-expanded', String(menu));
+  menuButton.dataset.focus = 'game-menu';
+  return element('header', 'hud', identity, path, element('div', 'hud-right', element('div', 'hud-stats', health, element('div', 'gold-and-relics', gold, relicsButton), relicHud), kit, menuButton));
 }
 
 function targetFor(node: HTMLElement): Target {
@@ -227,7 +229,9 @@ function worldLayer(): HTMLElement {
     const position = state.relics?.length ? shopSlotLabel[roll.slot] : '';
     const hazards = ordered() ? dieHazards(combat, roll.dieId) : [];
     const label = faceText(face, roll.boost);
-    const preview = element('span', 'cube-tag', chips(face, roll.boost, 'labels'),
+    const compact = variant === 'pool';
+    const preview = element('span', compact ? 'cube-tag formation-die-tag' : 'cube-tag',
+      compact ? chips(face, roll.boost) : chips(face, roll.boost, 'labels'),
       hazards.length ? element('span', 'formation-die-hazards', ...hazards.map(hazardChip)) : null,
       position ? element('small', '', position) : null);
     const dieButton = button(`stage-cube tone-${identity.tone}`, 'die', position ? `${label}, ${position}` : label,
@@ -767,7 +771,10 @@ function renderSelect(): HTMLElement {
 function renderMenu(): HTMLElement {
   const pane = sheet('Menu', button('subtle', 'menu', 'Close menu', 'Close'));
   pane.classList.add('menu-sheet');
-  if (confirmingAbandon) {
+  pane.setAttribute('role', 'dialog');
+  if (variant === 'pool') {
+    pane.append(element('div', 'menu-actions', button('control control--danger', 'reset-run', 'Reset run', 'Reset run')));
+  } else if (confirmingAbandon) {
     pane.append(
       element('p', 'menu-note', 'Abandon this run? Your progress will be lost.'),
       element('div', 'menu-actions',
@@ -828,7 +835,7 @@ function render(animate: ReadonlySet<string> = new Set(), lead = 0): void {
   if (choosing) {
     view.dataset.phase = 'select';
     view.dataset.variant = variant;
-    view.replaceChildren(hud(), renderSelect());
+    view.replaceChildren(hud(), menu ? renderMenu() : renderSelect());
     board?.setActors([]);
     board?.syncDice([], animate, lead);
     return;
@@ -1200,10 +1207,18 @@ function clearSave(): void {
 function restart(): void {
   clearTimeout(animTimer);
   rolling = false;
+  cancelInspectionPress();
+  clearDrag();
+  battleTap = null;
+  suppressClickUntil = 0;
+  menu = false;
+  confirmingAbandon = false;
   offerIndex = null;
   rewardDie = null;
   selected = null;
   ledger = null;
+  ledgerDie = null;
+  root.querySelectorAll('.impact-fx').forEach(effect => effect.remove());
   clearSave();
   if (seeded) {
     state = makeRun(variant, Number(seedParam), state.character);
@@ -1213,13 +1228,6 @@ function restart(): void {
     state = makeRun(variant, randomSeed(), state.character);
     render();
   }
-}
-
-function abandonRun(): void {
-  menu = false;
-  confirmingAbandon = false;
-  tell('Run abandoned.');
-  restart();
 }
 
 // Touch can retarget the release click when a long press opens the preview.
@@ -1253,8 +1261,9 @@ view.addEventListener('click', event => {
     render();
     return;
   }
-  if (action === 'abandon-confirm') {
-    abandonRun();
+  if (menu && (action === 'reset-run' || action === 'abandon-confirm')) {
+    tell(action === 'reset-run' ? 'Run reset.' : 'Run abandoned.');
+    restart();
     return;
   }
   if (menu) return;

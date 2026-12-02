@@ -15,11 +15,12 @@ function enterShop(seed: number, character = 'barbarian', variant: Variant = 'fi
   return state;
 }
 
-test('late shop stocks three distinct relics, three hero items, and one directional copy', () => {
+test('late shop stocks three distinct relics, three eligible items, and one directional copy', () => {
   assert.equal(ROOMS[shopRoom - 1].type, 'camp');
   assert.equal(ROOMS[shopRoom + 1].name, 'Mire Brood');
   assert.deepEqual(['common', 'uncommon', 'rare', 'starter'].map(rarity =>
     Object.values(RELICS).filter(relic => relic.rarity === rarity).length), [15, 10, 5, 1]);
+  const ordenStock = new Set<string>();
   let single = 0;
   let downward = 0;
   for (let i = 0; i < 240; i++) {
@@ -29,7 +30,8 @@ test('late shop stocks three distinct relics, three hero items, and one directio
     const items = state.offers.flatMap(offer => offer.kind === 'item' ? [offer.id] : []);
     const relics = state.offers.flatMap(offer => offer.kind === 'relic' ? [offer.id] : []);
     assert.equal(new Set(items).size, 3);
-    assert(items.every(id => ITEMS[id].rewardCharacter === character && ITEMS[id].rarity !== 'rare'));
+    assert(items.every(id => (ITEMS[id].rewardCharacter === character
+      || (state.variant === 'pool' && ITEMS[id].rewardCharacter === 'orden')) && ITEMS[id].rarity !== 'rare'));
     assert.equal(new Set(relics).size, 3);
     assert.deepEqual(relics.map(id => RELICS[id].rarity), ['common', 'uncommon', 'common']);
     const copy = state.offers.find(offer => offer.kind === 'faceCopy')!;
@@ -39,7 +41,18 @@ test('late shop stocks three distinct relics, three hero items, and one directio
     assert(Math.abs(jumps) === 1 || Math.abs(jumps) === 2);
     if (Math.abs(jumps) === 1) single++;
     if (jumps > 0) downward++;
+    const orden = state.offers.findIndex(offer => offer.kind === 'item' && ITEMS[offer.id].rewardCharacter === 'orden');
+    for (const id of items) {
+      if (ITEMS[id].rewardCharacter === 'orden') ordenStock.add(id);
+    }
+    if (orden >= 0) {
+      const offer = state.offers[orden];
+      assert(offer.kind === 'item' && chooseOffer(state, orden, 'd0'));
+      assert.equal(state.dice[0].item, offer.id);
+    }
   }
+  const expected = Object.keys(ITEMS).filter(id => ITEMS[id].rewardCharacter === 'orden' && ITEMS[id].rarity !== 'rare');
+  assert.deepEqual([...ordenStock].sort(), expected.sort());
   assert(downward > 195 && downward < 232, `expected about 216 downward copies, got ${downward}`);
   assert(single > 155 && single < 205, `expected about 180 one-tier copies, got ${single}`);
 });

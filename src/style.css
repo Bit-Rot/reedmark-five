@@ -352,7 +352,7 @@
     .cube-tag { padding: 2px 1px; }
     .cube-tag .chips { gap: 2px 4px; }
     .cube-tag .chip { font: 700 .64rem/1.14 Arial, sans-serif; letter-spacing: -.015em; }
-    .cube-tag .chips .effect-icon { display: none; }
+    .cube-tag:not(.formation-die-tag) .chips .effect-icon { display: none; }
   }
   @media (max-height: 540px) and (min-aspect-ratio: 3/2) {
     #game { --side-tray-width: min(270px, 38vw); --side-tray-gap: max(8px, env(safe-area-inset-right)); }

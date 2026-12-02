@@ -167,32 +167,33 @@ export class FaceTooltips {
   constructor(private root: HTMLElement, private suppressed: () => boolean) {
     this.panel.id = 'reedmark-face-tooltip';
     this.panel.setAttribute('role', 'tooltip');
-    let touchInput = false;
+    const hover = matchMedia('(any-hover: hover)');
+    let touchInput = !hover.matches;
+    const showHint = (anchor: HTMLElement | null) => {
+      if (touchInput && anchor?.hasAttribute('data-die')) this.hide();
+      else this.show(anchor);
+    };
     root.addEventListener('pointerdown', event => {
-      touchInput = event.pointerType === 'touch';
-      if (touchInput && hintAt(event.target)?.hasAttribute('data-die')) this.hide();
+      touchInput = event.pointerType !== 'mouse' || !hover.matches;
+      if (touchInput) this.hide();
     }, true);
     document.addEventListener('keydown', () => { touchInput = false; }, true);
     root.addEventListener('pointerover', event => {
-      if (event.pointerType !== 'touch') this.show(hintAt(event.target));
+      if (event.pointerType === 'mouse' && hover.matches) showHint(hintAt(event.target));
     });
     root.addEventListener('pointerout', event => {
-      if (event.pointerType !== 'touch' && hintAt(event.target) !== hintAt(event.relatedTarget)) {
-        this.show(hintAt(event.relatedTarget));
+      if (event.pointerType === 'mouse' && hover.matches && hintAt(event.target) !== hintAt(event.relatedTarget)) {
+        showHint(hintAt(event.relatedTarget));
       }
     });
-    const showFocusHint = (target: EventTarget | null) => {
-      const anchor = hintAt(target);
-      if (!touchInput || !anchor?.hasAttribute('data-die')) this.show(anchor);
-    };
-    root.addEventListener('focusin', event => showFocusHint(event.target));
+    root.addEventListener('focusin', event => showHint(hintAt(event.target)));
     root.addEventListener('focusout', event => {
-      if (hintAt(event.target) !== hintAt(event.relatedTarget)) showFocusHint(event.relatedTarget);
+      if (hintAt(event.target) !== hintAt(event.relatedTarget)) showHint(hintAt(event.relatedTarget));
     });
     root.addEventListener('click', event => {
       const focus = hintAt(event.target);
       if (!focus || focus.classList.contains('net-tile')
-        || (!touchInput && focus.hasAttribute('data-die') && focus.closest('[data-formation]'))) this.show(focus);
+        || (focus.hasAttribute('data-die') && focus.closest('[data-formation]'))) showHint(focus);
     });
     root.addEventListener('scroll', () => this.hide(), { capture: true, passive: true });
     window.addEventListener('resize', () => this.hide(), { passive: true });

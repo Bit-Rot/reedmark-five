@@ -841,8 +841,13 @@ export function endTurn(state: State): boolean {
   return true;
 }
 
-const heroItemIds = (state: State) => Object.keys(ITEMS).filter(id => ITEMS[id].rewardCharacter === state.character);
-const ordinaryItems = (state: State) => heroItemIds(state).filter(id => ITEMS[id].rarity !== 'rare');
+function isRewardItem(state: State, id: string): boolean {
+  const character = ITEMS[id]?.rewardCharacter;
+  return character === state.character || (state.variant === 'pool' && character === 'orden');
+}
+
+const rewardItemIds = (state: State) => Object.keys(ITEMS).filter(id => isRewardItem(state, id));
+const ordinaryItems = (state: State) => rewardItemIds(state).filter(id => ITEMS[id].rarity !== 'rare');
 const ordinaryRelics = (state: State) => Object.keys(RELICS).filter(id => isMarketRarity(RELICS[id].rarity) && !state.relics?.includes(id));
 
 function isRareOffer(offer: Offer): boolean {
@@ -976,7 +981,7 @@ function finishFight(state: State): void {
   if (room.type !== 'battle') return;
   awardGold(state, room.rank);
   if (room.rank === 'boss') {
-    const rareItems = heroItemIds(state).filter(id => ITEMS[id].rarity === 'rare');
+    const rareItems = rewardItemIds(state).filter(id => ITEMS[id].rarity === 'rare');
     const item = rareItems.length ? rareItems[pick(state, rareItems.length)] : undefined;
     const relic = randomRelic(state, 'rare');
     state.bossSpoils = { ...(item ? { item } : {}), ...(relic ? { relic } : {}) };
@@ -1061,7 +1066,7 @@ function prepareEventOffer(state: State, choice: EventChoice): Offer | undefined
       return copy && { ...copy, price: 0 };
     }
     case 'item': {
-      const ids = heroItemIds(state).filter(id => ITEMS[id].rarity === effect.rarity);
+      const ids = rewardItemIds(state).filter(id => ITEMS[id].rarity === effect.rarity);
       return ids.length ? { kind: 'item', id: ids[pick(state, ids.length)] } : undefined;
     }
     case 'relic': {
@@ -1135,7 +1140,7 @@ function buyOffer(state: State, index: number, offer: Offer, dieId?: string): bo
     if (!RELICS[offer.id] || RELICS[offer.id].rarity === 'starter' || state.relics?.includes(offer.id)) return false;
     (state.relics ??= []).push(offer.id);
   } else {
-    if (offer.kind === 'item' && ITEMS[offer.id]?.rewardCharacter !== state.character) return false;
+    if (offer.kind === 'item' && !isRewardItem(state, offer.id)) return false;
     const dieIndex = state.dice.findIndex(die => die.id === dieId);
     if (dieIndex < 0) return false;
     const result = previewDie(state, offer, state.dice[dieIndex]);

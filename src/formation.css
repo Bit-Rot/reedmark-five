@@ -23,6 +23,8 @@
     border-color: #fad182; background: #5c5139; box-shadow: 0 0 0 2px #e9c67544;
   }
   .formation-hint { margin: 7px 2px 0; color: #e3d4ba; font-size: .875rem; line-height: 1.25; }
+  .formation-die-tag .chips { gap: 2px 4px; }
+  .formation-die-tag small { text-align: center; }
   .formation-die-meta, .formation-die-hazards {
     display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0;
   }

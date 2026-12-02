@@ -74,7 +74,9 @@ test('narrow touch layout supports holding and targeting dice without hover tool
   await expect(tooltip).toHaveCount(0);
   await die(page, attacker).tap();
   await expect(die(page, attacker)).toHaveClass(/stage-cube/);
+  await die(page, attacker).dispatchEvent('pointerover', { pointerType: 'mouse' });
   await expect(tooltip).toHaveCount(0);
+  await expect(action(page, 'commit')).toBeEnabled();
   await action(page, 'commit').tap();
   await die(page, attacker).tap();
   await expect(actor(page, 'gnat-a')).toHaveClass(/is-legal/);
@@ -245,7 +247,10 @@ test('Dice Pool opens the campaign and saves dice placed around slot hazards', a
   await page.locator('button[data-tile="' + normal.id + '"]').click();
   await expect(page.locator('.enemy-actor [data-action="enemy-die"]')).toHaveCount(combat.enemies.length);
   await expect(page.locator('[data-socket="' + hazard.position + '"] .formation-hazard-button').first()).toBeVisible();
-  await expect(die(page, attack.dieId).locator('.cube-tag')).toContainText('Damage');
+  const preview = die(page, attack.dieId).locator('.formation-die-tag');
+  await expect(preview.locator('.effect-icon--hit')).toBeVisible();
+  await expect(preview.locator('.chip--hit')).toContainText(/\d/);
+  await expect(die(page, attack.dieId)).toHaveAccessibleName(/Damage/);
 
   const socket = page.locator('[data-socket="' + position + '"]');
   await die(page, attack.dieId).focus();
@@ -262,6 +267,44 @@ test('Dice Pool opens the campaign and saves dice placed around slot hazards', a
   await expect(action(page, 'commit')).toBeEnabled();
   await action(page, 'commit').click();
   await expect(action(page, 'end')).toBeVisible();
+});
+
+test('the Pool hamburger menu resets the saved run and returns to hero select', async ({ page }) => {
+  const state = newCampaignRun('pool', 231, 'moth');
+  const normal = state.map!.tiles.find(tile => tile.kind === 'normal' && frontier(state.map!).has(tile.id))!;
+  expect(explore(state, normal.id)).toBe(true);
+  state.gold = 93;
+  state.hp = 13;
+  state.relics = ['reed-shuttle'];
+  state.dice[0].item = 'chitin';
+  state.dice[0].imprints.left = 'chitin';
+
+  await page.goto('/?mode=pool');
+  const key = 'reedmark:pool:v2';
+  await page.evaluate(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), { key, state });
+  await page.reload();
+  await expect(page.locator('.gold-amount')).toHaveText('93');
+  const menu = page.getByRole('button', { name: 'Game menu' });
+  await expect(menu).toHaveText('☰');
+  await menu.click();
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  const dialog = page.getByRole('dialog', { name: 'Menu' });
+  await expect(dialog.locator('.menu-actions button')).toHaveCount(1);
+  await dialog.getByRole('button', { name: 'Reset run', exact: true }).click();
+
+  const picker = page.getByRole('heading', { name: 'Choose your hero' });
+  await expect(picker).toBeVisible();
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBeNull();
+  await page.reload();
+  await expect(picker).toBeVisible();
+  await page.getByRole('button', { name: 'Play Moth' }).click();
+  await expect(page.getByRole('heading', { name: 'Explore Reedmark' })).toBeVisible();
+  const fresh = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as State, key);
+  expect([fresh.map!.turn, fresh.hp, fresh.gold, fresh.dice.length]).toEqual([0, state.maxHp, 0, 5]);
+  expect(fresh.combat).toBeNull();
+  expect(fresh.offers).toEqual([]);
+  expect(fresh.relics ?? []).toEqual([]);
+  expect(fresh.dice.every(die => !die.item && !Object.keys(die.imprints).length)).toBe(true);
 });
 
 test('a fresh run asks for a hero and starts with that hero\'s dice', async ({ page }) => {
