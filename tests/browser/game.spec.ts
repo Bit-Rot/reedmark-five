@@ -708,6 +708,51 @@ test('the shop sells relics and previews a face copy without ending the visit', 
   await expect(page.locator('.stage-cube .cube-tag')).toHaveCount(5);
 });
 
+test('Pool shop sells dice and lets players pay to remove a die on mobile', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+  });
+  await using cleanup = { [Symbol.asyncDispose]: () => context.close() };
+  const page = await context.newPage();
+  const state = newRun('pool', 231);
+  state.phase = 'reward';
+  state.room = ROOMS.findIndex(room => room.type === 'shop') - 1;
+  state.gold = 120;
+  expect(advance(state)).toBe(true);
+
+  const key = 'reedmark:pool:v2';
+  await page.addInitScript(({ key, state }) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(state));
+  }, { key, state });
+  await page.goto('/?mode=pool&route=linear');
+  const dice = page.locator('[data-shop-kind="add"]');
+  const removal = page.locator('[data-shop-kind="remove"]');
+  await expect(dice).toHaveCount(3);
+  await expect(dice.first().locator('.net-tile')).toHaveCount(6);
+  await expect(page.locator('[data-shop-kind="relic"]')).toHaveCount(3);
+  await expect(page.locator('[data-shop-kind="item"], [data-shop-kind="faceCopy"]')).toHaveCount(0);
+  await expect(removal).toBeDisabled();
+  await dice.first().tap();
+  await expect(dice).toHaveCount(2);
+  await expect(page.locator('.gold-amount')).toHaveText('90');
+  await expect(removal).toBeEnabled();
+  await removal.tap();
+  const confirm = page.getByRole('button', { name: 'Remove for 75 gold' });
+  await expect(confirm).toBeDisabled();
+  await action(page, 'reward-die').first().tap();
+  await expect(page.locator('.placement-detail .net-tile')).toHaveCount(6);
+  await confirm.tap();
+  await expect(page.locator('.gold-amount')).toHaveText('15');
+  await expect(removal).toHaveCount(0);
+  await page.reload();
+  await expect(dice).toHaveCount(2);
+  await expect(dice.first()).toBeDisabled();
+  await expect(removal).toHaveCount(0);
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as State, key);
+  expect(saved.dice.map(die => die.id)).toEqual(['d1', 'd2', 'd3', 'd4', 'd5']);
+  expect(saved.poolShop?.removals).toBe(1);
+});
+
 test('loose dice show their named keywords on mobile and refresh them after rerolling', async ({ browser }) => {
   const context = await browser.newContext({
     viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',

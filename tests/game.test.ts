@@ -161,14 +161,13 @@ test('matched seeds share enemy dice across variants and valid saves round-trip'
   assert.deepEqual(JSON.parse(JSON.stringify(b)), b);
 });
 
-test('battle, Workshop and Shop draw from the selected hero and include Orden in Dice Pool', () => {
+test('Fixed Five battle, Workshop and Shop imprints come from the selected hero', () => {
   for (const character of ['barbarian', 'thief', 'moth']) {
     const pool = DATA.items.filter(item => item.rewardCharacter === character);
     assert(pool.length >= 3);
     assert.deepEqual(new Set(pool.map(item => item.rarity)), new Set(['common', 'uncommon', 'rare']));
+    const eligible = new Set(pool.map(item => item.id));
     for (const variant of ['fixed', 'pool'] as const) {
-      const eligible = new Set(DATA.items.filter(item => item.rewardCharacter === character
-        || (variant === 'pool' && item.rewardCharacter === 'orden')).map(item => item.id));
       for (let seed = 1; seed <= 10; seed++) {
         for (const [index, room] of ROOMS.entries()) {
           if (room.type === 'camp' || (room.type === 'battle' && room.rank === 'boss')) continue;
@@ -184,7 +183,7 @@ test('battle, Workshop and Shop draw from the selected hero and include Orden in
           }
           assert.equal(state.phase, 'reward');
           const ids = state.offers.flatMap(offer => offer.kind === 'item' ? [offer.id] : []);
-          assert.equal(ids.length, variant === 'fixed' || room.type === 'shop' ? 3 : 0);
+          assert.equal(ids.length, variant === 'fixed' ? 3 : 0);
           if (variant === 'pool' && room.type === 'battle') {
             assert.deepEqual(state.offers.map(offer => offer.kind), ['add', 'add']);
           }

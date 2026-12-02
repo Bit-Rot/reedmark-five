@@ -198,10 +198,12 @@ export type Offer =
   | { kind: 'item'; id: string; price?: number }
   | { kind: 'relic'; id: string; price: number }
   | FaceCopyOffer
-  | { kind: 'add' | 'transform'; id: string }
+  | { kind: 'add'; id: string; price?: number }
+  | { kind: 'transform'; id: string }
   | { kind: 'upgrade'; keyword: string; x?: number }
   | { kind: 'restore' | 'gold'; amount: number }
-  | { kind: 'remove' | 'heal' };
+  | { kind: 'remove'; price?: number }
+  | { kind: 'heal' };
 export interface CombatRewards {
   gold?: number;
   relic?: string;
@@ -226,6 +228,7 @@ export interface State {
   offers: Offer[];
   relics?: string[];
   combatRewards?: CombatRewards;
+  poolShop?: { removals: number; stocked?: true };
   /** Kept for victories saved before combat rewards were collected on a separate screen. */
   bossSpoils?: { item?: string; relic?: string };
 }

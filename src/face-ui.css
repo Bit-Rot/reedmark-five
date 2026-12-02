@@ -110,11 +110,11 @@
   .shop-card-top { display: flex; gap: 5px; align-items: center; justify-content: space-between; width: 100%; }
   .shop-price { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; color: #f3d37a; font-weight: 750; }
   .shop-price .gold-coin { width: 1.1em; height: 1.1em; }
-  .shop-offer .item-net { width: 100%; max-width: 148px; justify-self: center; }
-  .shop-offer--faceCopy { grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: center; }
-  .shop-offer--faceCopy .shop-card-top { grid-column: 2; grid-row: 1; }
-  .shop-offer--faceCopy strong { grid-column: 1; grid-row: 1; }
-  .shop-copy-rule { color: #ded7ca; font-size: .81rem; grid-column: 1 / -1; }
+  .shop-offer .item-net, .shop-offer--add .face-net { width: 100%; max-width: 148px; justify-self: center; }
+  :is(.shop-offer--faceCopy, .shop-offer--remove) { grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: center; }
+  :is(.shop-offer--faceCopy, .shop-offer--remove) .shop-card-top { grid-column: 2; grid-row: 1; }
+  :is(.shop-offer--faceCopy, .shop-offer--remove) strong { grid-column: 1; grid-row: 1; }
+  .shop-copy-rule, .shop-removal-note { color: #ded7ca; font-size: .81rem; grid-column: 1 / -1; }
   .shop-relic-effect { display: flex; align-items: flex-start; gap: 6px; color: #ded7ca; font-size: .83rem; line-height: 1.35; }
   .shop-relic-effect .effect-icon, .owned-relics .effect-icon { width: 1.7em; height: 1.7em; flex: none; }
   .owned-relics { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
@@ -124,8 +124,8 @@
 
   @media (max-width: 520px) {
     .shop-grid { grid-template-columns: 1fr; gap: 6px; }
-    .shop-offer--item { grid-template-columns: minmax(0, 1fr) 110px; }
-    .shop-offer--item .item-net { grid-column: 2; grid-row: 1 / span 2; }
+    .shop-offer--item, .shop-offer--add { grid-template-columns: minmax(0, 1fr) 110px; }
+    .shop-offer--item .item-net, .shop-offer--add .face-net { grid-column: 2; grid-row: 1 / span 2; }
     .shop-offer--relic { gap: 4px; }
     .shop-relic-effect { font-size: .78rem; }
   }

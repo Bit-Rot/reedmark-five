@@ -150,6 +150,11 @@ export function restoreSave(data: unknown, variant: Variant, allowLinear = false
       state.offers = dice.length ? dice : diceOffers(state);
     }
   }
+  if (variant === 'pool' && room.type === 'shop' && !state.poolShop?.stocked) {
+    // Older visits already saved their remaining relic stock and any purchases.
+    state = { ...state, offers: state.offers.filter(offer => offer.kind === 'relic') };
+    state.offers.push(...poolShopOffers(state));
+  }
   const bossReward = room.type === 'battle' && room.rank === 'boss';
   return !bossReward && state.offers.some(isRareOffer) ? replaceRareOffers(state) : state;
 }
@@ -176,6 +181,10 @@ export function isSave(data: unknown, variant: Variant): data is State {
           && (face.upgrades === undefined || Array.isArray(face.upgrades))))
       && (variant === 'fixed' || save.character !== 'orden')
       && Array.isArray(save.offers)
+      && (save.poolShop === undefined || (variant === 'pool'
+        && Number.isInteger(save.poolShop.removals) && save.poolShop.removals >= 0
+        && (save.poolShop.stocked === undefined || (save.poolShop.stocked === true
+          && save.phase === 'reward' && currentRoom(save).type === 'shop'))))
       && (save.combatRewards === undefined || validCombatRewards(save))
       && (save.phase !== 'battle' || (save.combat?.rolls.length === 5 && validEnemyIntents(save.combat)
         && save.combat.rolls.every(roll => save.dice.some(die => die.id === roll.dieId) && SLOTS.includes(roll.slot))
@@ -961,14 +970,30 @@ function faceCopyStock(state: State): FaceCopyOffer | undefined {
   return { kind: 'faceCopy', from, to, price: 23 };
 }
 
+const SHOP_DIE_PRICE = 30;
+const removalPrice = (removals: number) => 75 + 25 * removals;
+
+function poolShopOffers(state: State): Offer[] {
+  const removals = state.poolShop?.removals ?? 0;
+  state.poolShop = { removals, stocked: true };
+  const available = [...DISCOVERY_DICE];
+  const dice: Offer[] = [];
+  while (dice.length < 3 && available.length) {
+    const [id] = available.splice(pick(state, available.length), 1);
+    dice.push({ kind: 'add', id, price: SHOP_DIE_PRICE });
+  }
+  return [...dice, { kind: 'remove', price: removalPrice(removals) }];
+}
+
 function shopStock(state: State): Offer[] {
   const rarities = ['common', 'uncommon', 'common'];
   const relicPool = ordinaryRelics(state);
-  const itemPool = ordinaryItems(state);
   const relics = rarities.flatMap(rarity => {
     const id = drawStock(state, relicPool, RELICS, rarity);
     return id ? [{ kind: 'relic' as const, id, price: priceFor('relic', id) }] : [];
   });
+  if (state.variant === 'pool') return [...relics, ...poolShopOffers(state)];
+  const itemPool = ordinaryItems(state);
   const items = rarities.flatMap(rarity => {
     const id = drawStock(state, itemPool, ITEMS, rarity);
     return id ? [{ kind: 'item' as const, id, price: priceFor('item', id) }] : [];
@@ -1176,8 +1201,15 @@ function buyOffer(state: State, index: number, offer: Offer, dieId?: string): bo
   if (offer.kind === 'relic') {
     if (!RELICS[offer.id] || RELICS[offer.id].rarity === 'starter' || state.relics?.includes(offer.id)) return false;
     (state.relics ??= []).push(offer.id);
+  } else if (offer.kind === 'add' || offer.kind === 'remove') {
+    const shop = state.poolShop;
+    if (state.variant !== 'pool' || !shop?.stocked) return false;
+    if (offer.kind === 'add' ? !DICE[offer.id] || offer.price !== SHOP_DIE_PRICE
+      : offer.price !== removalPrice(shop.removals)) return false;
+    if (!applyReward(state, offer, dieId)) return false;
+    if (offer.kind === 'remove') shop.removals++;
   } else {
-    if (offer.kind === 'item' && !isRewardItem(state, offer.id)) return false;
+    if (state.variant === 'pool' || (offer.kind === 'item' && !isRewardItem(state, offer.id))) return false;
     const dieIndex = state.dice.findIndex(die => die.id === dieId);
     if (dieIndex < 0) return false;
     const result = previewDie(state, offer, state.dice[dieIndex]);
@@ -1191,6 +1223,7 @@ function buyOffer(state: State, index: number, offer: Offer, dieId?: string): bo
 
 export function advance(state: State): boolean {
   if (state.phase !== 'reward') return false;
+  if (state.poolShop) delete state.poolShop.stocked;
   if (state.combatRewards) {
     delete state.combatRewards;
     const room = currentRoom(state);

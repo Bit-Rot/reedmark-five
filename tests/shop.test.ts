@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ITEMS, RELICS, ROOMS } from '../src/content.ts';
+import { DISCOVERY_DICE, ITEMS, RELICS, ROOMS } from '../src/content.ts';
 import { advance, chooseOffer, faceFor, isSave, newLinearRun as newRun, offerTargets, previewDie, restoreSave } from '../src/game.ts';
 import type { Slot, Variant } from '../src/model.ts';
 
@@ -15,23 +15,21 @@ function enterShop(seed: number, character = 'barbarian', variant: Variant = 'fi
   return state;
 }
 
-test('late shop stocks three distinct relics, three eligible items, and one directional copy', () => {
+test('Fixed Five shop stocks three distinct relics, three hero imprints, and one directional copy', () => {
   assert.equal(ROOMS[shopRoom - 1].type, 'camp');
   assert.equal(ROOMS[shopRoom + 1].name, 'Mire Brood');
   assert.deepEqual(['common', 'uncommon', 'rare', 'starter'].map(rarity =>
     Object.values(RELICS).filter(relic => relic.rarity === rarity).length), [15, 10, 5, 1]);
-  const ordenStock = new Set<string>();
   let single = 0;
   let downward = 0;
   for (let i = 0; i < 240; i++) {
     const character = ['barbarian', 'thief', 'moth'][i % 3];
-    const state = enterShop(Math.imul(i + 1, 0x9e3779b1) >>> 0, character, i % 2 ? 'pool' : 'fixed');
+    const state = enterShop(Math.imul(i + 1, 0x9e3779b1) >>> 0, character);
     assert.equal(state.offers.length, 7);
     const items = state.offers.flatMap(offer => offer.kind === 'item' ? [offer.id] : []);
     const relics = state.offers.flatMap(offer => offer.kind === 'relic' ? [offer.id] : []);
     assert.equal(new Set(items).size, 3);
-    assert(items.every(id => (ITEMS[id].rewardCharacter === character
-      || (state.variant === 'pool' && ITEMS[id].rewardCharacter === 'orden')) && ITEMS[id].rarity !== 'rare'));
+    assert(items.every(id => ITEMS[id].rewardCharacter === character && ITEMS[id].rarity !== 'rare'));
     assert.equal(new Set(relics).size, 3);
     assert.deepEqual(relics.map(id => RELICS[id].rarity), ['common', 'uncommon', 'common']);
     const copy = state.offers.find(offer => offer.kind === 'faceCopy')!;
@@ -41,20 +39,68 @@ test('late shop stocks three distinct relics, three eligible items, and one dire
     assert(Math.abs(jumps) === 1 || Math.abs(jumps) === 2);
     if (Math.abs(jumps) === 1) single++;
     if (jumps > 0) downward++;
-    const orden = state.offers.findIndex(offer => offer.kind === 'item' && ITEMS[offer.id].rewardCharacter === 'orden');
-    for (const id of items) {
-      if (ITEMS[id].rewardCharacter === 'orden') ordenStock.add(id);
-    }
-    if (orden >= 0) {
-      const offer = state.offers[orden];
-      assert(offer.kind === 'item' && chooseOffer(state, orden, 'd0'));
-      assert.equal(state.dice[0].item, offer.id);
-    }
   }
-  const expected = Object.keys(ITEMS).filter(id => ITEMS[id].rewardCharacter === 'orden' && ITEMS[id].rarity !== 'rare');
-  assert.deepEqual([...ordenStock].sort(), expected.sort());
   assert(downward > 195 && downward < 232, `expected about 216 downward copies, got ${downward}`);
   assert(single > 155 && single < 205, `expected about 180 one-tier copies, got ${single}`);
+});
+
+test('Pool sells discovery dice and one increasingly expensive removal per visit', () => {
+  let state = enterShop(117, 'barbarian', 'pool');
+  const added = () => state.offers.findIndex(offer => offer.kind === 'add');
+  const removal = () => state.offers.findIndex(offer => offer.kind === 'remove');
+  const reopen = () => {
+    assert(advance(state));
+    assert.deepEqual(state.poolShop, { removals: state.poolShop!.removals });
+    state.phase = 'reward';
+    state.room = shopRoom - 1;
+    assert(advance(state));
+  };
+  assert.deepEqual(state.offers.map(offer => offer.kind), ['relic', 'relic', 'relic', 'add', 'add', 'add', 'remove']);
+  const catalogue = state.offers.flatMap(offer => offer.kind === 'add' ? [offer.id] : []);
+  assert.equal(new Set(catalogue).size, 3);
+  assert(catalogue.every(id => DISCOVERY_DICE.includes(id)));
+  assert(!chooseOffer(state, removal(), 'd0')); // The five starter dice are the minimum.
+  state.gold = 29;
+  assert(!chooseOffer(state, added()));
+  assert.equal(state.dice.length, 5);
+
+  for (const [visit, price] of [75, 100].entries()) {
+    state.gold = 30 + price - 1;
+    assert(chooseOffer(state, added()));
+    assert.equal(state.dice.length, 6);
+    const service = state.offers[removal()];
+    assert(service.kind === 'remove' && service.price === price);
+    assert(!chooseOffer(state, removal(), 'd' + visit));
+    assert.equal(state.gold, price - 1);
+    state.gold++;
+    assert(!chooseOffer(state, removal(), 'missing'));
+    assert(chooseOffer(state, removal(), 'd' + visit));
+    assert.equal(state.gold, 0);
+    assert.equal(state.dice.length, 5);
+    assert.equal(removal(), -1);
+    assert.equal(state.poolShop?.removals, visit + 1);
+    const restored = restoreSave(JSON.parse(JSON.stringify(state)), 'pool', true)!;
+    assert.deepEqual(restored, state);
+    state = restored;
+    reopen();
+  }
+  const service = state.offers[removal()];
+  assert(service.kind === 'remove' && service.price === 125);
+});
+
+test('an older Pool shop refreshes dice and removal without restoring sold relics', () => {
+  const old = enterShop(117, 'barbarian', 'pool');
+  assert(chooseOffer(old, 0));
+  const relics = old.offers.filter(offer => offer.kind === 'relic');
+  old.offers = [...relics, { kind: 'item', id: 'chitin', price: 21 },
+    { kind: 'faceCopy', from: 'left', to: 'top', price: 23 }];
+  delete old.poolShop;
+  const restored = restoreSave(JSON.parse(JSON.stringify(old)), 'pool', true)!;
+  assert.equal(restored.gold, old.gold);
+  assert.deepEqual(restored.relics, old.relics);
+  assert.deepEqual(restored.offers.filter(offer => offer.kind === 'relic'), relics);
+  assert.deepEqual(restored.offers.slice(relics.length).map(offer => offer.kind), ['add', 'add', 'add', 'remove']);
+  assert.deepEqual(restoreSave(JSON.parse(JSON.stringify(restored)), 'pool', true), restored);
 });
 
 test('buying is atomic, inventory and remaining stock survive reload, and shoppers choose when to leave', () => {

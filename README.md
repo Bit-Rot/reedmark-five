@@ -45,7 +45,7 @@ Every combat victory opens the rewards screen. Tap gold or a relic to collect it
 
 Every hero starts with two Swords, two Shields, and one Sidearm. Their Damage and Block faces have pip values of 4, 3, 2, 2, and 1. Each die has a blank rightmost face. Each combat turn draws five from the bag and gives you three rerolls. Drag any rolled die into a numbered slot or focus it and press **1–5**. Reroll locks placed dice into their slots. Commit fills any open slots and lets you play in any order. The slot markers show where enemy hazards will apply.
 
-Fight rewards offer a choice of two new dice. Each die takes one permanent imprint. Shops and events can offer your hero’s imprints or Orden’s. Rolled dice show their effect icons and amounts beneath each die. Use the hamburger menu’s **Reset run** to clear the current run and choose a hero again. Camps offer a die transformation and removal alongside the usual rest and face upgrade. Removing a die keeps at least five in the bag.
+Fight rewards offer a choice of two new dice. Each die takes one permanent imprint. Events can offer your hero’s imprints or Orden’s. The Dice Pool shop stocks up to three dice at 30 gold each and offers one die removal per visit. Removal starts at 75 gold and increases by 25 gold after each shop removal. Camp removals do not increase the shop price. Rolled dice show their effect icons and amounts beneath each die. Use the hamburger menu’s **Reset run** to clear the current run and choose a hero again. Camps offer a die transformation and removal alongside the usual rest and face upgrade. Removing a die keeps at least five in the bag.
 
 ## Orden
 

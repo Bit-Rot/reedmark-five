@@ -414,14 +414,17 @@ function sheet(title: string, action: HTMLButtonElement): HTMLElement {
   return node;
 }
 
+function dieFaceDescription(template: string): string {
+  return SLOTS.map(slot => slotLabel[slot] + ': ' + faceText(DICE[template].faces[slot])).join('. ');
+}
+
 function offerGrid(direct = false): HTMLElement {
   const grid = element('div', 'offer-grid');
   state.offers.forEach((entry, index) => {
     if (entry.kind === 'add') {
       const card = button('offer-card offer--new-die', 'offer', 'Take die ' + (index + 1), offerBody(entry));
       card.dataset.index = String(index);
-      card.setAttribute('aria-description', SLOTS.map(slot =>
-        slotLabel[slot] + ': ' + faceText(DICE[entry.id].faces[slot])).join('. '));
+      card.setAttribute('aria-description', dieFaceDescription(entry.id));
       grid.append(card);
       return;
     }
@@ -474,7 +477,11 @@ function renderShop(): HTMLElement {
   const actions = element('div', 'shop-heading-actions', wallet, owned);
   leave.replaceWith(actions);
   actions.append(leave);
-  const groups = [
+  const groups = variant === 'pool' ? [
+    { kind: 'add', title: 'Dice' },
+    { kind: 'remove', title: 'Die removal' },
+    { kind: 'relic', title: 'Relics' },
+  ] as const : [
     { kind: 'relic', title: 'Relics' },
     { kind: 'item', title: 'Items' },
     { kind: 'faceCopy', title: 'Face copy' },
@@ -485,16 +492,21 @@ function renderShop(): HTMLElement {
       if (offer.kind !== kind) continue;
       const price = offer.price ?? 0;
       const rarity = offer.kind === 'relic' ? RELICS[offer.id].rarity : offer.kind === 'item' ? ITEMS[offer.id].rarity : '';
-      const name = describeOffer(offer);
-      const label = offer.kind === 'faceCopy' ? `Face copy ${name}` : name;
+      const name = offer.kind === 'remove' ? 'Remove a die' : describeOffer(offer);
+      const label = offer.kind === 'faceCopy' ? `Face copy ${name}`
+        : offer.kind === 'add' ? 'Buy die ' + (grid.childElementCount + 1) : name;
+      const removalNote = 'Keep at least five dice in your bag.';
       const card = button(`offer-card shop-offer shop-offer--${kind}`, 'offer', `${label}, ${price} gold`,
         element('span', 'shop-card-top', rarity ? caption(rarity) : null, shopPrice(price)),
-        element('strong', '', name), offerBody(offer));
+        element('strong', '', name),
+        offer.kind === 'remove' ? element('span', 'shop-removal-note', removalNote) : offerBody(offer));
       if (offer.kind === 'relic') card.setAttribute('aria-description', RELICS[offer.id].description);
+      else if (offer.kind === 'add') card.setAttribute('aria-description', dieFaceDescription(offer.id));
       card.dataset.index = '' + index;
       card.dataset.focus = `offer-${index}`;
       card.dataset.shopKind = kind;
-      const unavailable = price > state.gold || (kind !== 'relic' && !offerTargets(state, offer).length);
+      const needsTarget = kind !== 'relic' && kind !== 'add';
+      const unavailable = price > state.gold || (needsTarget && !offerTargets(state, offer).length);
       if (offer.kind === 'item') {
         card.dataset.inspectItem = offer.id;
         if (unavailable) card.setAttribute('aria-disabled', 'true');
@@ -700,7 +712,7 @@ function renderOffers(): HTMLElement {
   if (!shopping && room.type !== 'event' && variant === 'fixed') return fixedOfferSheet();
   const chosen = selectedUpgrade();
   if (chosen) return renderUpgradePicker(chosen);
-  const title = offer ? describeOffer(offer) : room.name;
+  const title = shopping && offer?.kind === 'remove' ? 'Remove a die' : offer ? describeOffer(offer) : room.name;
   const pane = sheet(title, offer
     ? button('subtle', 'back', shopping ? 'Back to shop' : room.type === 'event' ? 'Back to event' : 'Back to rewards', 'Back')
     : button('subtle', 'skip', 'Skip reward', 'Skip'));
@@ -711,7 +723,7 @@ function renderOffers(): HTMLElement {
       pick.dataset.inspectDie = die.id;
       dice.append(pick);
     }
-    pane.append(element('p', 'reward-inspection-hint', 'Press and hold an item or die to inspect it.'),
+    pane.append(element('p', 'reward-inspection-hint', 'Press and hold an imprint or die to inspect it.'),
       offerGrid(), element('div', 'imprint-heading', caption('Owned dice')), dice);
   } else {
     const candidates = offerTargets(state, offer);
@@ -738,7 +750,8 @@ function renderOffers(): HTMLElement {
     } else if (offer.kind !== 'remove') detail.append(offerBody(offer));
     const event = offerIndex === null ? undefined : eventChoiceFor(state, offerIndex);
     if (event) pane.append(element('p', 'menu-note', event.label));
-    if (shopping || event) pane.append(element('p', 'menu-note', 'Choose a die to preview the change.'));
+    if (shopping || event) pane.append(element('p', 'menu-note', offer.kind === 'remove'
+      ? 'Choose a die to remove from your bag.' : 'Choose a die to preview the change.'));
     pane.append(options, detail, element('div', 'sheet-footer', confirm));
   }
   return element('div', 'overlay', pane);
@@ -819,7 +832,7 @@ function renderEnding(): HTMLElement {
   const item = spoils?.item ? ITEMS[spoils.item] : undefined;
   const relic = spoils?.relic ? RELICS[spoils.relic] : undefined;
   const itemCard = item ? button('offer-card boss-item', 'inspect-reward', `Inspect ${item.name}`,
-    caption('Rare item'), element('strong', '', item.name)) : null;
+    caption(variant === 'pool' ? 'Rare imprint' : 'Rare item'), element('strong', '', item.name)) : null;
   if (itemCard && spoils?.item) itemCard.dataset.inspectItem = spoils.item;
   const relicCard = relic ? element('div', 'offer-card boss-relic', caption('Rare relic'), element('strong', '', relic.name),
     element('span', 'shop-relic-effect', shopRelicIcon(relic), element('span', '', relic.description))) : null;
