@@ -1,7 +1,7 @@
 import { bossDue, distance, frontier, visibleTile } from '../src/campaign-map.ts';
 import type { VisibleTile } from '../src/campaign-map.ts';
 import { DICE, RELICS } from '../src/content.ts';
-import { actionPreview, advance, canPlay, canTakeEventOffer, chooseOffer, collectCombatReward, commitRoll, currentRoom, effectiveParts, endTurn, eventChoiceFor, explore, faceFor, facesFor, incoming,
+import { CAMP_HEAL, actionPreview, advance, canPlay, canTakeEventOffer, chooseOffer, collectCombatReward, commitRoll, currentRoom, effectiveParts, endTurn, eventChoiceFor, explore, faceFor, facesFor, incoming,
   offerTargets, placeDie, play, previewDie, previewUpgrade, reroll, rollFace, setHold, startBoss, upgradeTargets, usesFormation } from '../src/game.ts';
 import { playHazardDamage, slotLocked } from '../src/hazards.ts';
 import { estimateFaceValue } from './face-value.ts';
@@ -90,7 +90,7 @@ export function takeReward(s: State, commands?: Command[]): void {
     } else if (offer.kind === 'restore') {
       choices.push({ score: Math.min(offer.amount, s.maxHp - s.hp) * .25, index, id: undefined });
     } else if (offer.kind === 'heal') {
-      choices.push({ score: Math.min(10, s.maxHp - s.hp) * .24, index, id: undefined });
+      choices.push({ score: Math.min(CAMP_HEAL, s.maxHp - s.hp) * .24, index, id: undefined });
     } else if (offer.kind === 'upgrade') {
       const bonus: Record<string, number> = { cleave: 1.2, cantrip: 1, inspired: .4, growth: .6 };
       for (const { dieId, slot } of upgradeTargets(s, offer)) {

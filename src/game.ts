@@ -13,6 +13,7 @@ import type { Combat, CombatRewards, CopiedFace, Die, Encounter, Enemy, Face, Fa
 /** What an exerted die or exhausted slot shows. */
 export const BLANK_FACE: Face = { target: 'none', parts: [{ kind: 'blank', value: 0 }], ...(BLANK_IMAGE ? { image: BLANK_IMAGE } : {}) };
 const BLANK = BLANK_FACE;
+export const CAMP_HEAL = 10;
 export const baseRerolls = (variant: Variant): number => variant === 'fixed' ? 2 : 3;
 export const usesFormation = (state: Pick<State, 'variant' | 'character'>): boolean =>
   state.variant === 'pool' || state.character === 'orden';
@@ -142,6 +143,9 @@ export function restoreSave(data: unknown, variant: Variant, allowLinear = false
   }
   const room = currentRoom(state);
   if (state.phase !== 'reward') return state;
+  if (variant === 'pool' && room.type === 'camp' && (state.offers.length !== 1 || state.offers[0]?.kind !== 'heal')) {
+    return { ...state, offers: [{ kind: 'heal' }] };
+  }
   if (room.type === 'battle' && !state.combatRewards) {
     // Older saves already received their gold and any milestone relic.
     state = { ...state, combatRewards: {} };
@@ -280,8 +284,10 @@ function enterRoom(state: State): void {
         active.choiceIndexes.push(index);
       }
     } else if (room.type === 'camp') {
-      state.offers = [{ kind: 'heal' }, { kind: 'upgrade', ...CAMP_UPGRADES[pick(state, CAMP_UPGRADES.length)] }];
-      if (state.map && state.variant === 'pool') state.offers.push(...workshopOffers(state));
+      state.offers = [{ kind: 'heal' }];
+      if (state.variant === 'fixed') {
+        state.offers.push({ kind: 'upgrade', ...CAMP_UPGRADES[pick(state, CAMP_UPGRADES.length)] });
+      }
     } else if (room.type === 'workshop') {
       state.offers = itemOffers(state, 3);
     }
@@ -1158,6 +1164,7 @@ export function chooseOffer(state: State, index: number, dieId?: string, slot?: 
     return skipCombatChoice(state);
   }
   if (room.type === 'shop') return buyOffer(state, index, offer, dieId);
+  if (state.variant === 'pool' && room.type === 'camp' && offer.kind !== 'heal') return false;
   const event = eventChoiceFor(state, index);
   if (event && !canTakeEventOffer(state, index)) return false;
   if (!event && (offer.kind === 'gold' || offer.kind === 'restore' || offer.kind === 'relic' || offer.kind === 'faceCopy')) return false;
@@ -1177,7 +1184,7 @@ function applyReward(state: State, offer: Offer, dieId?: string, slot?: Slot): b
   } else if (offer.kind === 'relic') {
     (state.relics ??= []).push(offer.id);
   } else if (offer.kind === 'heal') {
-    state.hp = Math.min(state.maxHp, state.hp + 10);
+    state.hp = Math.min(state.maxHp, state.hp + CAMP_HEAL);
   } else if (offer.kind === 'add') {
     state.dice.push(newDie(offer.id, state.nextDie++));
   } else if (offer.kind === 'upgrade') {

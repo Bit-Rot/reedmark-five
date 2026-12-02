@@ -10,7 +10,7 @@ import { EVENTS } from './campaign-content.ts';
 import { campaignScreen } from './campaign-ui.ts';
 import { BOSS_TURNS, cycleAt } from './campaign-map.ts';
 import { CHARACTERS, DICE, FACE_IMAGE_PATHS, ITEMS, RELICS, ROOMS } from './content.ts';
-import { actionPreview, baseRerolls, advance, canPlaceDie, canPlay, canTakeEventOffer, chooseOffer, collectCombatReward, commitRoll, currentRoom, endTurn, eventChoiceFor, explore, incoming, intentValues, isHasted, placeDie, restoreSave, unplaceDie, usesFormation,
+import { CAMP_HEAL, actionPreview, baseRerolls, advance, canPlaceDie, canPlay, canTakeEventOffer, chooseOffer, collectCombatReward, commitRoll, currentRoom, endTurn, eventChoiceFor, explore, incoming, intentValues, isHasted, placeDie, restoreSave, unplaceDie, usesFormation,
   faceFor, facesFor, newLinearRun, newRun, offerTargets, play, previewDie, previewUpgrade, reroll, rollFace, setHold, skipCombatChoice, startBoss, starterRelicFor } from './game.ts';
 import { dieHazards, intentHazards, slotHazards, slotLocked } from './hazards.ts';
 import { SLOTS } from './model.ts';
@@ -405,7 +405,7 @@ function offerBody(offer: Offer): HTMLElement {
     return element('span', 'upgrade-body', info ? effectIcon(info.effect) : null, element('span', '', info?.text ?? 'Add a keyword to a face.'));
   }
   if (offer.kind === 'add' || offer.kind === 'transform') return faceNet({ id: '', template: offer.id, imprints: {} });
-  return element('span', 'offer-emblem', offer.kind === 'heal' ? '+10 ♥' : '−1 ◇');
+  return element('span', 'offer-emblem', offer.kind === 'heal' ? '+' + CAMP_HEAL + ' ♥' : '−1 ◇');
 }
 
 function sheet(title: string, action: HTMLButtonElement): HTMLElement {
@@ -704,6 +704,15 @@ function renderOffers(): HTMLElement {
   const shopping = room.type === 'shop';
   const offer = offerIndex === null ? undefined : state.offers[offerIndex];
   if (shopping && !offer) return renderShop();
+  if (variant === 'pool' && room.type === 'camp') {
+    const pane = sheet(room.name, button('subtle', 'skip', 'Leave camp', 'Leave'));
+    pane.classList.add('rest-sheet');
+    const label = 'Heal up to ' + CAMP_HEAL + ' HP';
+    const heal = button('control control--primary', 'offer', label, effectIcon('heal'), label);
+    heal.dataset.index = '0';
+    pane.append(heal);
+    return element('div', 'overlay', pane);
+  }
   if (room.type === 'treasure') return renderTreasure();
   if (room.type === 'event') {
     if (offerIndex === null || !offer) return renderEvent();

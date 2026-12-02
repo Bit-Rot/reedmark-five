@@ -99,7 +99,7 @@
   .sheet.upgrade-sheet { width: min(980px, 100%); }
   .upgrade-sheet .menu-note { margin-bottom: 12px; }
   .upgrade-kit .upgrade-die { padding: 10px; }
-  .sheet.menu-sheet { width: min(380px,100%); }
+  .sheet.menu-sheet, .sheet.rest-sheet { width: min(380px,100%); }
   .menu-note { margin: 0 0 14px; line-height: 1.4; }
   .menu-actions { display: grid; gap: 10px; }
   .control--danger { color: #ffe3dc; background: linear-gradient(#a24a3f, #7b3027); border-color: #d98b7b; }

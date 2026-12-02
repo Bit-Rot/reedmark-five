@@ -149,7 +149,7 @@ for (const variant of ['fixed', 'pool'] as const) test(variant + ' uses 45 hexes
   assert.equal(isSave(JSON.parse(JSON.stringify(state)), variant), true);
 });
 
-test('Dice Pool rewards add discoveries and camps can transform or remove a die', () => {
+test('Dice Pool rewards add discoveries and rest sites only heal', () => {
   const state = newRun('pool', 231);
   const map = state.map!;
   const fight = map.tiles.find(tile => tile.kind === 'normal' && frontier(map).has(tile.id))!;
@@ -174,13 +174,22 @@ test('Dice Pool rewards add discoveries and camps can transform or remove a die'
   const tile = map.tiles.find(tile => frontier(map).has(tile.id))!;
   tile.kind = 'camp';
   assert(explore(state, tile.id));
-  assert.deepEqual(state.offers.map(offer => offer.kind), ['heal', 'upgrade', 'transform', 'remove']);
-  const restored = restoreSave(JSON.parse(JSON.stringify(state)), 'pool')!;
-  assert(chooseOffer(restored, 2, state.dice[0].id));
-  assert(DISCOVERY_DICE.includes(restored.dice[0].template));
-  assert.equal(restored.dice.length, 6);
-  assert(chooseOffer(state, 3, acquired.id));
-  assert.equal(state.dice.length, 5);
+  assert.deepEqual(state.offers, [{ kind: 'heal' }]);
+  const old = structuredClone(state);
+  old.offers.push({ kind: 'upgrade', keyword: 'cleave' }, { kind: 'transform', id: discoveries[1] }, { kind: 'remove' });
+  for (const index of [1, 2, 3]) assert(!chooseOffer(old, index, acquired.id, 'left'));
+  const restored = restoreSave(JSON.parse(JSON.stringify(old)), 'pool')!;
+  assert.deepEqual(restored.offers, [{ kind: 'heal' }]);
+  assert.equal(old.offers.length, 4);
+
+  state.hp = 23;
+  assert(chooseOffer(state, 0));
+  assert.equal(state.hp, 33);
+  assert.equal(state.phase, 'map');
+  restored.hp = restored.maxHp - 4;
+  assert(chooseOffer(restored, 0));
+  assert.equal(restored.hp, restored.maxHp);
+  assert.deepEqual(restored.dice, state.dice);
 });
 
 test('older combat reward saves keep paid gold and replace Pool imprint offers with dice', () => {
