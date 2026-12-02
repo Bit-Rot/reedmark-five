@@ -39,13 +39,13 @@ Unsaved edits are kept in the browser, so closing the tab does not lose them. Lo
 
 Explore any hex adjacent to cleared territory. Ordinary rooms reveal at the frontier, while elites, campfires, shops, and active treasure are visible across the map. Exploring spends one turn. Bosses replace turns 16, 32, and 48. Three treasure chests appear before turns 5, 21, and 37 and expire at the next boss. Each chest grants gold and an unowned common or uncommon relic.
 
-The first two boss victories restore full HP, grant a rare relic, and offer a rare imprint before exploration resumes with harder encounters. The last boss ends the run. The hex campaign starts a fresh run. Dice Pool keeps its previous linear-route save under a separate browser storage key.
+Every combat victory opens the rewards screen. Tap gold or a relic to collect it. The die or imprint reward opens a separate picker. Taking or skipping that choice returns to the rewards screen. Continue leaves any unclaimed loot behind. Bosses offer rare relics and rare imprints in Fixed Five. The first two bosses restore full HP, and continuing after the final boss ends the run. The hex campaign starts a fresh run. Dice Pool keeps its previous linear-route save under a separate browser storage key.
 
 ## Dice Pool
 
 Every hero starts with two Swords, two Shields, and one Sidearm. Their Damage and Block faces have pip values of 4, 3, 2, 2, and 1. Each die has a blank rightmost face. Each combat turn draws five from the bag and gives you three rerolls. Drag any rolled die into a numbered slot or focus it and press **1–5**. Reroll locks placed dice into their slots. Commit fills any open slots and lets you play in any order. The slot markers show where enemy hazards will apply.
 
-Fight rewards offer a choice of two new dice or one imprint. Each die takes one permanent imprint. Orden’s twenty imprints are available to every Dice Pool hero alongside their own items. Rolled dice show their effect icons and amounts beneath each die. Use the hamburger menu’s **Reset run** to clear the current run and choose a hero again. Camps offer a die transformation and removal alongside the usual rest and face upgrade. Removing a die keeps at least five in the bag.
+Fight rewards offer a choice of two new dice. Each die takes one permanent imprint. Shops and events can offer your hero’s imprints or Orden’s. Rolled dice show their effect icons and amounts beneath each die. Use the hamburger menu’s **Reset run** to clear the current run and choose a hero again. Camps offer a die transformation and removal alongside the usual rest and face upgrade. Removing a die keeps at least five in the bag.
 
 ## Orden
 

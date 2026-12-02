@@ -8,7 +8,7 @@ import { addKeywordToFace } from './data/runtime.ts';
 import { positionFace } from './formation.ts';
 import { FORMATION_SIZE, SEQUENCE_KEYWORDS, SLOTS, matchMultiplier } from './model.ts';
 import { afterRelicFace, claimTurnRelic, commitRelics, compassTarget, endRelicTurn, relicPips, relicsOnHpDamage, startRelicTurn } from './relics.ts';
-import type { Combat, CopiedFace, Die, Encounter, Enemy, Face, FaceCopyOffer, Intent, Offer, Part, Rarity, Roll, Room, Slot, State, Target, Variant } from './model.ts';
+import type { Combat, CombatRewards, CopiedFace, Die, Encounter, Enemy, Face, FaceCopyOffer, Intent, Offer, Part, Rarity, Roll, Room, Slot, State, Target, Variant } from './model.ts';
 
 /** What an exerted die or exhausted slot shows. */
 export const BLANK_FACE: Face = { target: 'none', parts: [{ kind: 'blank', value: 0 }], ...(BLANK_IMAGE ? { image: BLANK_IMAGE } : {}) };
@@ -51,7 +51,7 @@ function initialState(variant: Variant, seed: number, character: string): State 
   const ids = variant === 'fixed' ? hero.starterDice : POOL_STARTER_DICE;
   const state: State = {
     version: 5, character: hero.id, variant, seed: seed >>> 0, rng: (seed ^ 0x6bdc) >>> 0, combatRng: 0,
-    room: 0, hp: 44, maxHp: 44, gold: 0, lastGold: 0, nextDie: ids.length, dice: ids.map(newDie), phase: 'battle',
+    room: 0, hp: 44, maxHp: 44, gold: 0, nextDie: ids.length, dice: ids.map(newDie), phase: 'battle',
     combat: null, offers: [],
   };
   return state;
@@ -141,8 +141,17 @@ export function restoreSave(data: unknown, variant: Variant, allowLinear = false
     }
   }
   const room = currentRoom(state);
-  const bossReward = !!state.map && room.type === 'battle' && room.rank === 'boss';
-  return !bossReward && state.phase === 'reward' && state.offers.some(isRareOffer) ? replaceRareOffers(state) : state;
+  if (state.phase !== 'reward') return state;
+  if (room.type === 'battle' && !state.combatRewards) {
+    // Older saves already received their gold and any milestone relic.
+    state = { ...state, combatRewards: {} };
+    if (variant === 'pool') {
+      const dice = state.offers.filter(offer => offer.kind === 'add');
+      state.offers = dice.length ? dice : diceOffers(state);
+    }
+  }
+  const bossReward = room.type === 'battle' && room.rank === 'boss';
+  return !bossReward && state.offers.some(isRareOffer) ? replaceRareOffers(state) : state;
 }
 
 export function isSave(data: unknown, variant: Variant): data is State {
@@ -152,7 +161,7 @@ export function isSave(data: unknown, variant: Variant): data is State {
     const validRoute = save.version === 5
       ? !save.map && Number.isInteger(save.room) && !!ROOMS[save.room] && save.phase !== 'map'
       : save.version === 6 && validCampaignSave(save);
-    return validRoute && Number.isInteger(save.gold) && save.gold >= 0 && Number.isInteger(save.lastGold) && save.variant === variant && CHARACTERS.some(c => c.id === save.character) && Number.isInteger(save.seed)
+    return validRoute && Number.isInteger(save.gold) && save.gold >= 0 && save.variant === variant && CHARACTERS.some(c => c.id === save.character) && Number.isInteger(save.seed)
       && Number.isFinite(save.hp)
       && ['map', 'battle', 'reward', 'victory', 'defeat'].includes(save.phase)
       && (save.relics === undefined || (Array.isArray(save.relics) && new Set(save.relics).size === save.relics.length
@@ -167,12 +176,25 @@ export function isSave(data: unknown, variant: Variant): data is State {
           && (face.upgrades === undefined || Array.isArray(face.upgrades))))
       && (variant === 'fixed' || save.character !== 'orden')
       && Array.isArray(save.offers)
+      && (save.combatRewards === undefined || validCombatRewards(save))
       && (save.phase !== 'battle' || (save.combat?.rolls.length === 5 && validEnemyIntents(save.combat)
         && save.combat.rolls.every(roll => save.dice.some(die => die.id === roll.dieId) && SLOTS.includes(roll.slot))
         && (usesFormation(save) ? validFormation(save.combat) : save.combat.formation === undefined)));
   } catch {
     return false;
   }
+}
+
+function validCombatRewards(state: State): boolean {
+  const rewards = state.combatRewards;
+  if (state.phase !== 'reward' || currentRoom(state).type !== 'battle'
+    || !rewards || typeof rewards !== 'object' || Array.isArray(rewards)) return false;
+  return (rewards.gold === undefined || (Number.isInteger(rewards.gold) && rewards.gold > 0))
+    && (rewards.relic === undefined || (RELICS[rewards.relic]?.rarity === 'rare'
+      && !state.relics?.includes(rewards.relic)))
+    && state.offers.every(offer => state.variant === 'pool'
+      ? offer.kind === 'add' && !!DICE[offer.id]
+      : offer.kind === 'item' && !!ITEMS[offer.id]);
 }
 
 function validFormation(combat: Combat): boolean {
@@ -970,41 +992,51 @@ function workshopOffers(state: State): Offer[] {
 /** Gold ranges by encounter rank. */
 export const GOLD_RANGE = { normal: [10, 20], elite: [25, 35], boss: [95, 105] } as const;
 
-function awardGold(state: State, rank: Encounter['rank']): void {
-  const [low, high] = GOLD_RANGE[rank];
-  state.lastGold = low + pick(state, high - low + 1);
-  state.gold += state.lastGold;
+function diceOffers(state: State): Offer[] {
+  const first = discovery(state);
+  return [{ kind: 'add', id: first }, { kind: 'add', id: discovery(state, first) }];
 }
 
 function finishFight(state: State): void {
   const room = currentRoom(state);
   if (room.type !== 'battle') return;
-  awardGold(state, room.rank);
-  if (room.rank === 'boss') {
+  const [low, high] = GOLD_RANGE[room.rank];
+  state.combatRewards = { gold: low + pick(state, high - low + 1) };
+  if (state.variant === 'pool') {
+    state.offers = diceOffers(state);
+  } else if (room.rank === 'boss') {
     const rareItems = rewardItemIds(state).filter(id => ITEMS[id].rarity === 'rare');
-    const item = rareItems.length ? rareItems[pick(state, rareItems.length)] : undefined;
+    state.offers = rareItems.length ? [{ kind: 'item', id: rareItems[pick(state, rareItems.length)] }] : [];
+  } else {
+    state.offers = itemOffers(state, 3, room.rank === 'elite');
+  }
+  if (room.rank === 'boss') {
     const relic = randomRelic(state, 'rare');
-    state.bossSpoils = { ...(item ? { item } : {}), ...(relic ? { relic } : {}) };
-    if (state.map && state.map.turn < BOSS_TURNS[2]) {
-      state.hp = state.maxHp;
-      if (relic) (state.relics ??= []).push(relic);
-      state.phase = 'reward';
-      state.offers = item ? [{ kind: 'item', id: item }] : [];
-    } else state.phase = 'victory';
-    return;
+    if (relic) state.combatRewards.relic = relic;
+    if (state.map && state.map.turn < BOSS_TURNS[2]) state.hp = state.maxHp;
   }
   state.phase = 'reward';
-  const rich = room.rank === 'elite';
-  if (state.variant === 'fixed') {
-    state.offers = itemOffers(state, 3, rich);
+}
+
+export function collectCombatReward(state: State, kind: keyof CombatRewards): boolean {
+  const rewards = state.combatRewards;
+  if (state.phase !== 'reward' || !rewards) return false;
+  if (kind === 'gold') {
+    if (!rewards.gold) return false;
+    state.gold += rewards.gold;
+    delete rewards.gold;
   } else {
-    const first = discovery(state);
-    state.offers = [
-      { kind: 'add', id: first },
-      ...itemOffers(state, 1, rich),
-      { kind: 'add', id: discovery(state, first) },
-    ];
+    if (!rewards.relic || state.relics?.includes(rewards.relic)) return false;
+    (state.relics ??= []).push(rewards.relic);
+    delete rewards.relic;
   }
+  return true;
+}
+
+export function skipCombatChoice(state: State): boolean {
+  if (state.phase !== 'reward' || !state.combatRewards || !state.offers.length) return false;
+  state.offers = [];
+  return true;
 }
 
 export function offerTargets(state: State, offer: Offer): Die[] {
@@ -1093,8 +1125,13 @@ export function chooseOffer(state: State, index: number, dieId?: string, slot?: 
   if (state.phase !== 'reward') return false;
   const offer = state.offers[index];
   const room = currentRoom(state);
-  const bossReward = !!state.map && room.type === 'battle' && room.rank === 'boss';
-  if (!offer || (isRareOffer(offer) && !bossReward)) return false;
+  const bossReward = room.type === 'battle' && room.rank === 'boss';
+  if (!offer || (isRareOffer(offer) && !(bossReward && state.combatRewards))) return false;
+  if (state.combatRewards) {
+    if (room.type !== 'battle' || offer.kind !== (state.variant === 'pool' ? 'add' : 'item')
+      || !applyReward(state, offer, dieId, slot)) return false;
+    return skipCombatChoice(state);
+  }
   if (room.type === 'shop') return buyOffer(state, index, offer, dieId);
   const event = eventChoiceFor(state, index);
   if (event && !canTakeEventOffer(state, index)) return false;
@@ -1154,11 +1191,20 @@ function buyOffer(state: State, index: number, offer: Offer, dieId?: string): bo
 
 export function advance(state: State): boolean {
   if (state.phase !== 'reward') return false;
+  if (state.combatRewards) {
+    delete state.combatRewards;
+    const room = currentRoom(state);
+    if (room.type === 'battle' && room.rank === 'boss'
+      && (state.map ? state.map.turn === BOSS_TURNS[2] : state.room === ROOMS.length - 1)) {
+      state.phase = 'victory';
+      state.offers = [];
+      return true;
+    }
+  }
   if (state.map) {
     state.phase = 'map';
     state.map.active = null;
     state.combat = null;
-    state.lastGold = 0;
     state.offers = [];
     delete state.bossSpoils;
     revealTreasureWave(state.map);
@@ -1166,7 +1212,6 @@ export function advance(state: State): boolean {
   }
   if (state.room + 1 >= ROOMS.length) return false;
   state.room++;
-  state.lastGold = 0;
   enterRoom(state);
   return true;
 }

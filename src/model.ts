@@ -202,6 +202,10 @@ export type Offer =
   | { kind: 'upgrade'; keyword: string; x?: number }
   | { kind: 'restore' | 'gold'; amount: number }
   | { kind: 'remove' | 'heal' };
+export interface CombatRewards {
+  gold?: number;
+  relic?: string;
+}
 export interface State {
   version: 5 | 6;
   map?: CampaignMap;
@@ -215,13 +219,13 @@ export interface State {
   maxHp: number;
   /** Gold earned this run. */
   gold: number;
-  /** Gold awarded by the fight that just ended (shown on the reward screen). */
-  lastGold: number;
   nextDie: number;
   dice: Die[];
   phase: 'map' | 'battle' | 'reward' | 'victory' | 'defeat';
   combat: Combat | null;
   offers: Offer[];
   relics?: string[];
+  combatRewards?: CombatRewards;
+  /** Kept for victories saved before combat rewards were collected on a separate screen. */
   bossSpoils?: { item?: string; relic?: string };
 }

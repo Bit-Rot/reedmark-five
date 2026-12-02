@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DATA, DICE, DISCOVERY_DICE, ITEMS, RELICS, ROOMS } from '../src/content.ts';
-import { actionPreview, advance, canPlay, chooseOffer, commitRoll, endTurn, faceFor, facesFor, incoming, newLinearRun as newRun, newRun as newCampaignRun, offerTargets, play, reroll, restoreSave, setHold } from '../src/game.ts';
+import { actionPreview, advance, canPlay, chooseOffer, collectCombatReward, commitRoll, endTurn, faceFor, facesFor, incoming, newLinearRun as newRun, newRun as newCampaignRun, offerTargets, play, reroll, restoreSave, setHold } from '../src/game.ts';
 
 test('fixed rolls five, holds through two rerolls, and commits once', () => {
   const s = newRun('fixed', 231);
@@ -184,7 +184,10 @@ test('battle, Workshop and Shop draw from the selected hero and include Orden in
           }
           assert.equal(state.phase, 'reward');
           const ids = state.offers.flatMap(offer => offer.kind === 'item' ? [offer.id] : []);
-          assert.equal(ids.length, variant === 'fixed' || room.type === 'shop' ? 3 : room.type === 'workshop' ? 0 : 1);
+          assert.equal(ids.length, variant === 'fixed' || room.type === 'shop' ? 3 : 0);
+          if (variant === 'pool' && room.type === 'battle') {
+            assert.deepEqual(state.offers.map(offer => offer.kind), ['add', 'add']);
+          }
           assert.equal(new Set(ids).size, ids.length);
           assert(ids.every(id => eligible.has(id)), `${character} received ${ids.join(', ')}`);
           assert(ids.every(id => ITEMS[id].rarity !== 'rare'));
@@ -194,11 +197,11 @@ test('battle, Workshop and Shop draw from the selected hero and include Orden in
   }
 });
 
-test('all five rare Orden imprints can drop from Dice Pool bosses', () => {
+test('all five rare Orden imprints can drop for Orden in Fixed Five', () => {
   const seen = new Set<string>();
   const expected = Object.keys(ITEMS).filter(id => ITEMS[id].rewardCharacter === 'orden' && ITEMS[id].rarity === 'rare');
   for (let seed = 1; seed <= 80; seed++) {
-    const state = newRun('pool', Math.imul(seed, 0x9e3779b1) >>> 0);
+    const state = newRun('fixed', Math.imul(seed, 0x9e3779b1) >>> 0, 'orden');
     state.phase = 'reward';
     state.room = ROOMS.length - 2;
     assert(advance(state));
@@ -206,13 +209,14 @@ test('all five rare Orden imprints can drop from Dice Pool bosses', () => {
     combat.intents = [];
     combat.enemies[0].seep = combat.enemies[0].hp;
     assert(commitRoll(state) && endTurn(state));
-    const item = state.bossSpoils!.item!;
-    if (ITEMS[item].rewardCharacter === 'orden') seen.add(item);
+    const offer = state.offers[0];
+    assert(offer.kind === 'item' && ITEMS[offer.id].rewardCharacter === 'orden');
+    seen.add(offer.id);
   }
   assert.deepEqual([...seen].sort(), expected.sort());
 });
 
-test('Bellroot awards a rare hero item and a rare relic without delaying victory', () => {
+test('the final boss opens the reward screen before the run ends', () => {
   for (const variant of ['fixed', 'pool'] as const) {
     const state = newRun(variant, 231, 'moth');
     state.phase = 'reward';
@@ -222,13 +226,21 @@ test('Bellroot awards a rare hero item and a rare relic without delaying victory
     combat.intents = [];
     combat.enemies[0].seep = combat.enemies[0].hp;
     assert(commitRoll(state) && endTurn(state));
-    assert.equal(state.phase, 'victory');
-    assert.deepEqual(state.offers, []);
-    const { item, relic } = state.bossSpoils!;
-    assert(item && relic);
-    const heroes = variant === 'pool' ? ['moth', 'orden'] : ['moth'];
-    assert(heroes.includes(ITEMS[item].rewardCharacter!));
-    assert.equal(ITEMS[item].rarity, 'rare');
+    assert.equal(state.phase, 'reward');
+    const relic = state.combatRewards!.relic!;
     assert.equal(RELICS[relic].rarity, 'rare');
+    assert.equal(state.gold, 0);
+    assert(!state.relics?.includes(relic));
+    assert(collectCombatReward(state, 'gold') && collectCombatReward(state, 'relic'));
+    assert(state.relics?.includes(relic));
+    if (variant === 'fixed') {
+      const offer = state.offers[0];
+      assert(offer.kind === 'item' && ITEMS[offer.id].rewardCharacter === 'moth' && ITEMS[offer.id].rarity === 'rare');
+    } else assert.deepEqual(state.offers.map(offer => offer.kind), ['add', 'add']);
+    assert(chooseOffer(state, 0, state.dice[0].id));
+    assert.equal(state.phase, 'reward');
+    assert.deepEqual(state.offers, []);
+    assert(advance(state));
+    assert.equal(state.phase, 'victory');
   }
 });

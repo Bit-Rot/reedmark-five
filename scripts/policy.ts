@@ -1,7 +1,7 @@
 import { bossDue, distance, frontier, visibleTile } from '../src/campaign-map.ts';
 import type { VisibleTile } from '../src/campaign-map.ts';
 import { DICE, RELICS } from '../src/content.ts';
-import { actionPreview, advance, canPlay, canTakeEventOffer, chooseOffer, commitRoll, currentRoom, effectiveParts, endTurn, eventChoiceFor, explore, faceFor, facesFor, incoming,
+import { actionPreview, advance, canPlay, canTakeEventOffer, chooseOffer, collectCombatReward, commitRoll, currentRoom, effectiveParts, endTurn, eventChoiceFor, explore, faceFor, facesFor, incoming,
   offerTargets, placeDie, play, previewDie, previewUpgrade, reroll, rollFace, setHold, startBoss, upgradeTargets, usesFormation } from '../src/game.ts';
 import { playHazardDamage, slotLocked } from '../src/hazards.ts';
 import { estimateFaceValue } from './face-value.ts';
@@ -17,7 +17,7 @@ const strength = (faces: Face[], score: (face: Face) => number) =>
 
 
 export type Command =
-  | { action: 'reroll' | 'commit' | 'end' | 'skip' | 'boss' }
+  | { action: 'reroll' | 'commit' | 'end' | 'skip' | 'boss' | 'open-combat-choice' | 'collect-gold' | 'collect-relic' }
   | { action: 'explore'; id: string }
   | { action: 'hold'; id: string }
   | { action: 'place'; id: string; position: number }
@@ -67,6 +67,9 @@ export function takeMapTurn(state: State, policy: MapPolicy, commands?: Command[
 }
 
 export function takeReward(s: State, commands?: Command[]): void {
+  const combat = !!s.combatRewards;
+  if (collectCombatReward(s, 'gold')) commands?.push({ action: 'collect-gold' });
+  if (collectCombatReward(s, 'relic')) commands?.push({ action: 'collect-relic' });
   const choices: { score: number; index: number; id: string | undefined; slot?: Slot }[] = [];
   const room = currentRoom(s);
   const shopping = room.type === 'shop';
@@ -115,11 +118,11 @@ export function takeReward(s: State, commands?: Command[]): void {
   }
   const best = choices.sort((a, b) => b.score - a.score)[0];
   if (best?.score > .12 && chooseOffer(s, best.index, best.id, best.slot)) {
+    if (combat) commands?.push({ action: 'open-combat-choice' });
     commands?.push({ action: 'take', index: best.index, id: best.id, slot: best.slot });
-  } else {
-    advance(s);
-    commands?.push({ action: 'skip' });
+    if (!combat) return;
   }
+  if (advance(s)) commands?.push({ action: 'skip' });
 }
 
 /** Play the row in position order so neighboring Haste and sequence effects can pay off. */

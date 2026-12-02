@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { BOSS_IDS, CAMPAIGN_FIGHTS, ENCOUNTER_POOLS, EVENTS, nextEncounter, nextEvent } from '../src/campaign-content.ts';
 import { BOSS_TURNS, CENTER, CHEST_TURNS, MOUNTAIN_COUNT, bossDue, createCampaign, distance, explorationDistance, frontier, neighbors, revealTreasureWave, visibleTile } from '../src/campaign-map.ts';
 import { DISCOVERY_DICE, ITEMS, RELICS } from '../src/content.ts';
-import { advance, canTakeEventOffer, chooseOffer, commitRoll, currentRoom, endTurn, explore, isSave, newLinearRun, newRun, restoreSave, startBoss } from '../src/game.ts';
+import { advance, canTakeEventOffer, chooseOffer, collectCombatReward, commitRoll, currentRoom, endTurn, explore, isSave, newLinearRun, newRun, restoreSave, skipCombatChoice, startBoss } from '../src/game.ts';
 import type { State } from '../src/model.ts';
 
 function finishCombat(state: State): void {
@@ -107,18 +107,28 @@ for (const variant of ['fixed', 'pool'] as const) test(variant + ' uses 45 hexes
       assert.equal(currentRoom(state).name, CAMPAIGN_FIGHTS[BOSS_IDS[turn / 16 - 1]].name);
       state.hp = 19;
       finishCombat(state);
-      assert.equal(state.phase, turn === 48 ? 'victory' : 'reward');
-      if (turn === 48) break;
-      assert.equal(state.hp, state.maxHp);
-      assert.equal(RELICS[state.bossSpoils!.relic!].rarity, 'rare');
-      assert(state.relics?.includes(state.bossSpoils!.relic!));
-      assert.equal(state.offers[0].kind, 'item');
-      if (state.offers[0].kind === 'item') assert.equal(ITEMS[state.offers[0].id].rarity, 'rare');
-      assert.equal(restoreSave(JSON.parse(JSON.stringify(state)), variant)?.offers.length, 1);
+      assert.equal(state.phase, 'reward');
+      assert.equal(state.hp, turn === 48 ? 19 : state.maxHp);
+      const relic = state.combatRewards!.relic!;
+      assert.equal(RELICS[relic].rarity, 'rare');
+      assert(!state.relics?.includes(relic));
+      assert(collectCombatReward(state, 'gold') && collectCombatReward(state, 'relic'));
+      const restored = restoreSave(JSON.parse(JSON.stringify(state)), variant)!;
+      assert.deepEqual(restored.combatRewards, {});
+      assert(restored.relics?.includes(relic));
+      assert(!collectCombatReward(restored, 'gold') && !collectCombatReward(restored, 'relic'));
+      if (variant === 'fixed') {
+        const item = restored.offers[0];
+        assert(item.kind === 'item' && ITEMS[item.id].rarity === 'rare');
+      } else assert.deepEqual(restored.offers.map(offer => offer.kind), ['add', 'add']);
       if (turn === 16) {
         assert(chooseOffer(state, 0, state.dice[0].id));
-        assert(Object.keys(state.dice[0].imprints).length);
-      } else assert(advance(state));
+        assert.equal(state.phase, 'reward');
+        assert.deepEqual(state.offers, []);
+        if (variant === 'fixed') assert(Object.keys(state.dice[0].imprints).length);
+        else assert.equal(state.dice.length, 6);
+      }
+      assert(advance(state));
     } else {
       assert.equal(startBoss(state), false);
       assert(explore(state, target.id));
@@ -157,6 +167,9 @@ test('Dice Pool rewards add discoveries and camps can transform or remove a die'
   assert.equal(state.dice.length, 6);
   const acquired = state.dice.at(-1)!;
   assert.equal(acquired.template, discoveries[0]);
+  assert.equal(state.phase, 'reward');
+  assert(!chooseOffer(state, 0));
+  assert(advance(state));
 
   const tile = map.tiles.find(tile => frontier(map).has(tile.id))!;
   tile.kind = 'camp';
@@ -168,6 +181,29 @@ test('Dice Pool rewards add discoveries and camps can transform or remove a die'
   assert.equal(restored.dice.length, 6);
   assert(chooseOffer(state, 3, acquired.id));
   assert.equal(state.dice.length, 5);
+});
+
+test('older combat reward saves keep paid gold and replace Pool imprint offers with dice', () => {
+  const state = newRun('pool', 231);
+  const map = state.map!;
+  const fight = map.tiles.find(tile => tile.kind === 'normal' && frontier(map).has(tile.id))!;
+  assert(explore(state, fight.id));
+  finishCombat(state);
+  state.gold = state.combatRewards!.gold!;
+  delete state.combatRewards;
+  state.offers.splice(1, 0, { kind: 'item', id: 'chitin' });
+
+  const restored = restoreSave(JSON.parse(JSON.stringify(state)), 'pool')!;
+  assert.deepEqual(restored.combatRewards, {});
+  assert.deepEqual(restored.offers.map(offer => offer.kind), ['add', 'add']);
+  assert.equal(restored.gold, state.gold);
+  assert(!collectCombatReward(restored, 'gold'));
+  assert(skipCombatChoice(restored));
+  assert.equal(restored.phase, 'reward');
+  assert.equal(restored.dice.length, 5);
+  assert(!skipCombatChoice(restored));
+  assert(advance(restored));
+  assert.equal(restored.phase, 'map');
 });
 
 test('a chest wave uses only legal tiles when fewer than three fit', () => {

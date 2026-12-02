@@ -8,10 +8,10 @@ import { dieForIntent } from './enemy-roll.ts';
 import { enemyDieChart, enemyHazardBadge, enemyHazardLabel, enemyIntentBadge } from './enemy-ui.ts';
 import { EVENTS } from './campaign-content.ts';
 import { campaignScreen } from './campaign-ui.ts';
-import { cycleAt } from './campaign-map.ts';
+import { BOSS_TURNS, cycleAt } from './campaign-map.ts';
 import { CHARACTERS, DICE, FACE_IMAGE_PATHS, ITEMS, RELICS, ROOMS } from './content.ts';
-import { actionPreview, baseRerolls, advance, canPlaceDie, canPlay, canTakeEventOffer, chooseOffer, commitRoll, currentRoom, endTurn, eventChoiceFor, explore, incoming, intentValues, isHasted, placeDie, restoreSave, unplaceDie, usesFormation,
-  faceFor, facesFor, newLinearRun, newRun, offerTargets, play, previewDie, previewUpgrade, reroll, rollFace, setHold, startBoss, starterRelicFor } from './game.ts';
+import { actionPreview, baseRerolls, advance, canPlaceDie, canPlay, canTakeEventOffer, chooseOffer, collectCombatReward, commitRoll, currentRoom, endTurn, eventChoiceFor, explore, incoming, intentValues, isHasted, placeDie, restoreSave, unplaceDie, usesFormation,
+  faceFor, facesFor, newLinearRun, newRun, offerTargets, play, previewDie, previewUpgrade, reroll, rollFace, setHold, skipCombatChoice, startBoss, starterRelicFor } from './game.ts';
 import { dieHazards, intentHazards, slotHazards, slotLocked } from './hazards.ts';
 import { SLOTS } from './model.ts';
 import type { Die, EnemyHazard, Face, Offer, Relic, Roll, Slot, State, Target, Variant } from './model.ts';
@@ -66,6 +66,7 @@ const ordered = () => usesFormation(state);
 let selected: string | null = null;
 let offerIndex: number | null = null;
 let rewardDie: string | null = null;
+let combatChoiceOpen = false;
 let ledger: 'dice' | 'relics' | null = null;
 /** The game menu is open. Fixed Five confirms before abandoning a run. */
 let menu = false;
@@ -416,7 +417,15 @@ function sheet(title: string, action: HTMLButtonElement): HTMLElement {
 function offerGrid(direct = false): HTMLElement {
   const grid = element('div', 'offer-grid');
   state.offers.forEach((entry, index) => {
-    const kind = entry.kind === 'item' ? ITEMS[entry.id].rarity : entry.kind === 'add' ? 'New die' : entry.kind === 'upgrade' ? 'Face upgrade' : entry.kind;
+    if (entry.kind === 'add') {
+      const card = button('offer-card offer--new-die', 'offer', 'Take die ' + (index + 1), offerBody(entry));
+      card.dataset.index = String(index);
+      card.setAttribute('aria-description', SLOTS.map(slot =>
+        slotLabel[slot] + ': ' + faceText(DICE[entry.id].faces[slot])).join('. '));
+      grid.append(card);
+      return;
+    }
+    const kind = entry.kind === 'item' ? ITEMS[entry.id].rarity : entry.kind === 'upgrade' ? 'Face upgrade' : entry.kind;
     const card = button(`offer-card offer--${kind.toLowerCase().replace(' ', '-')}`, 'offer', describeOffer(entry),
       caption(kind), element('strong', '', describeOffer(entry)), offerBody(entry));
     card.dataset.index = '' + index;
@@ -530,14 +539,41 @@ function renderUpgradePicker(offer: UpgradeOffer): HTMLElement {
   return element('div', 'overlay', pane);
 }
 
-function goldBanner(): HTMLElement | null {
-  if (!state.lastGold) return null;
-  const coin = element('img', 'gold-coin');
-  coin.src = faceImageUrl('face-art/library/coin.webp');
-  coin.alt = '';
-  const banner = element('div', 'gold-banner', coin, element('span', '', `+${state.lastGold} gold`));
-  banner.setAttribute('aria-label', `Earned ${state.lastGold} gold`);
-  return banner;
+function renderCombatRewards(): HTMLElement {
+  const rewards = state.combatRewards!;
+  const room = currentRoom(state);
+  const pane = sheet('Combat rewards', button('control control--primary', 'skip', 'Continue', 'Continue'));
+  pane.classList.add('combat-rewards');
+  pane.setAttribute('role', 'dialog');
+  if (room.type === 'battle' && room.rank === 'boss' && state.map && state.map.turn < BOSS_TURNS[2]) {
+    pane.append(element('p', 'menu-note', 'Your HP is fully restored.'));
+  }
+  const list = element('div', 'combat-reward-list');
+  if (rewards.gold) {
+    list.append(button('offer-card combat-reward', 'collect-gold', 'Collect ' + rewards.gold + ' gold',
+      shopPrice(rewards.gold), element('strong', '', 'Gold')));
+  }
+  if (rewards.relic) {
+    const relic = RELICS[rewards.relic];
+    list.append(button('offer-card combat-reward', 'collect-relic', 'Collect ' + relic.name,
+      shopRelicIcon(relic), element('span', '', element('strong', '', relic.name), element('small', '', relic.description))));
+  }
+  if (state.offers.length) {
+    const pool = variant === 'pool';
+    const name = pool ? 'Choose a die' : 'Choose an imprint';
+    const icon = pool ? effectIcon('kitBlanks') : effectIcon('hit', 'face-art/library/hammer.webp');
+    list.append(button('offer-card combat-reward', 'open-combat-choice', name, icon, element('strong', '', name)));
+  }
+  pane.append(list.childElementCount ? list : element('p', 'menu-note', 'No rewards left.'));
+  return element('div', 'overlay', pane);
+}
+
+function renderDiceReward(): HTMLElement {
+  const pane = sheet('Choose a die', button('subtle', 'skip-combat-choice', 'Skip dice reward', 'Skip'));
+  pane.classList.add('dice-reward');
+  pane.setAttribute('role', 'dialog');
+  pane.append(offerGrid());
+  return element('div', 'overlay', pane);
 }
 
 function imprintCard(die: Die, action: 'imprint-die' | 'reward-die', label: string, after?: Die): HTMLButtonElement {
@@ -546,26 +582,15 @@ function imprintCard(die: Die, action: 'imprint-die' | 'reward-die', label: stri
   return card;
 }
 
-function bossSpoilsBanner(): HTMLElement {
-  const relicId = state.bossSpoils?.relic;
-  const relic = relicId ? RELICS[relicId] : undefined;
-  return element('div', 'campaign-spoils',
-    relic ? element('strong', '', relic.name) : null,
-    relic ? element('span', 'shop-relic-effect', shopRelicIcon(relic), element('span', '', relic.description)) : null,
-    element('p', 'menu-note', 'Your HP is fully restored.'));
-}
-
 function fixedOfferSheet(): HTMLElement {
   const chosen = selectedUpgrade();
   if (chosen) return renderUpgradePicker(chosen);
   const room = currentRoom(state);
-  const bossReward = !!state.map && room.type === 'battle' && room.rank === 'boss';
-  const pane = sheet(bossReward ? 'Boss spoils' : room.type === 'battle' ? 'Spoils' : room.name,
-    button('subtle', 'skip', bossReward ? 'Return to map' : 'Skip reward', bossReward ? 'Continue' : 'Skip'));
+  const combat = !!state.combatRewards;
+  const pane = sheet(combat ? 'Choose an imprint' : room.name,
+    button('subtle', combat ? 'skip-combat-choice' : 'skip', combat ? 'Skip imprint reward' : 'Skip reward', 'Skip'));
   pane.classList.add('fixed-spoils');
-  const earned = goldBanner();
-  if (earned) pane.append(earned);
-  if (bossReward) pane.append(bossSpoilsBanner());
+  if (combat) pane.setAttribute('role', 'dialog');
   if (!state.offers.length) {
     pane.append(element('p', 'menu-note', 'No items available.'));
     return element('div', 'overlay', pane);
@@ -659,6 +684,10 @@ function renderTreasure(): HTMLElement {
 }
 
 function renderOffers(): HTMLElement {
+  if (state.combatRewards) {
+    if (!combatChoiceOpen) return renderCombatRewards();
+    return variant === 'pool' ? renderDiceReward() : fixedOfferSheet();
+  }
   const room = currentRoom(state);
   const shopping = room.type === 'shop';
   const offer = offerIndex === null ? undefined : state.offers[offerIndex];
@@ -671,15 +700,11 @@ function renderOffers(): HTMLElement {
   if (!shopping && room.type !== 'event' && variant === 'fixed') return fixedOfferSheet();
   const chosen = selectedUpgrade();
   if (chosen) return renderUpgradePicker(chosen);
-  const bossReward = !!state.map && room.type === 'battle' && room.rank === 'boss';
-  const title = offer ? describeOffer(offer) : bossReward ? 'Boss spoils' : room.type === 'battle' ? 'Spoils' : room.name;
+  const title = offer ? describeOffer(offer) : room.name;
   const pane = sheet(title, offer
     ? button('subtle', 'back', shopping ? 'Back to shop' : room.type === 'event' ? 'Back to event' : 'Back to rewards', 'Back')
-    : button('subtle', 'skip', bossReward ? 'Return to map' : 'Skip reward', bossReward ? 'Continue' : 'Skip'));
+    : button('subtle', 'skip', 'Skip reward', 'Skip'));
   if (!offer) {
-    const earned = goldBanner();
-    if (earned) pane.append(earned);
-    if (bossReward) pane.append(bossSpoilsBanner());
     const dice = element('div', 'die-picker reward-owned-dice');
     for (const die of state.dice) {
       const pick = button(`picker tone-${DICE[die.template].tone}`, 'inspect-reward', `Inspect ${dieLabel(die.id)}`, dieNumber(die.id));
@@ -943,6 +968,7 @@ function animateRoll(ids: string[], newTurn = false): void {
 
 function transition(before: State['phase'], oldTurn: number): void {
   selected = null;
+  if (state.phase !== 'reward' || !state.offers.length) combatChoiceOpen = false;
   save();
   const combat = state.combat;
   if (state.phase === 'battle' && combat && (before !== 'battle' || oldTurn !== combat.turn)) {
@@ -1215,6 +1241,7 @@ function restart(): void {
   confirmingAbandon = false;
   offerIndex = null;
   rewardDie = null;
+  combatChoiceOpen = false;
   selected = null;
   ledger = null;
   ledgerDie = null;
@@ -1318,6 +1345,19 @@ view.addEventListener('click', event => {
     transition('battle', turn);
   } else if (action === 'end' && endTurn(state)) {
     transition('battle', turn);
+  } else if (action === 'open-combat-choice' && state.combatRewards && state.offers.length) {
+    combatChoiceOpen = true;
+    render();
+    view.querySelector<HTMLElement>('[data-action="offer"]')?.focus({ preventScroll: true });
+  } else if (action === 'skip-combat-choice' && skipCombatChoice(state)) {
+    offerIndex = null;
+    transition('reward', 0);
+  } else if (action === 'collect-gold' || action === 'collect-relic') {
+    const kind = action === 'collect-gold' ? 'gold' : 'relic';
+    if (collectCombatReward(state, kind)) {
+      tell(node.getAttribute('aria-label')!.replace('Collect ', 'Collected ') + '.');
+      transition('reward', 0);
+    }
   } else if (action === 'offer') {
     const index = Number(node.dataset.index);
     const offer = state.offers[index];
@@ -1547,6 +1587,7 @@ document.addEventListener('keydown', event => {
   if (menu) { menu = false; confirmingAbandon = false; render(); }
   else if (ledger) { ledger = null; render(); }
   else if (offerIndex !== null) { offerIndex = null; rewardDie = null; render(); }
+  else if (combatChoiceOpen) { combatChoiceOpen = false; render(); }
   else { selected = null; clearDrag(); paintTargets(null); }
 });
 

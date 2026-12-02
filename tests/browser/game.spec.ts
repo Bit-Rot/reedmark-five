@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { explorationDistance, frontier } from '../../src/campaign-map.ts';
-import { ITEMS, ROOMS } from '../../src/content.ts';
+import { ITEMS, RELICS, ROOMS } from '../../src/content.ts';
 import { advance, commitRoll, currentRoom, endTurn, explore, newLinearRun as newRun, newRun as newCampaignRun, rollFace } from '../../src/game.ts';
 import type { State, Variant } from '../../src/model.ts';
 import { act, takeMapTurn, takeReward } from '../../scripts/policy.ts';
@@ -130,12 +130,13 @@ test('Fixed Five keeps every die visible and applies an item directly on drop', 
   state.phase = 'reward';
   state.offers = [{ kind: 'item', id: 'sea' }, { kind: 'item', id: 'moss' }, { kind: 'item', id: 'nick' }];
   await saveFixture(page, state);
+  await action(page, 'open-combat-choice').click();
   const item = page.getByRole('button', { name: 'Sea Thread' });
   const target = page.locator('[data-imprint-target="d0"]');
   await expect(page.locator('[data-imprint-target]')).toHaveCount(5);
   await expect(target.locator('.net-tile')).toHaveCount(6);
   await drag(page, item, { x: 28, y: 650 });
-  await expect(page.getByRole('heading', { name: 'Spoils' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Choose an imprint' })).toBeVisible();
 
   const from = await center(item);
   const to = await center(target);
@@ -146,6 +147,8 @@ test('Fixed Five keeps every die visible and applies an item directly on drop', 
   await expect(target.locator('.net-tile.is-changed')).toHaveCount(2);
   await page.mouse.up();
 
+  await expect(page.getByRole('heading', { name: 'Combat rewards' })).toBeVisible();
+  await action(page, 'skip').click();
   await expect(page.locator('#interface')).toHaveAttribute('data-phase', 'battle');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('reedmark:fixed:v1')!)) as State;
   expect(saved.dice[0].imprints).toEqual({ top: 'sea', bottom: 'sea' });
@@ -163,9 +166,10 @@ test('Fixed Five accepts a tap on an item and a tap on its destination', async (
   state.phase = 'reward';
   state.offers = [{ kind: 'item', id: 'sea' }, { kind: 'item', id: 'moss' }, { kind: 'item', id: 'nick' }];
   await saveFixture(page, state);
+  await action(page, 'open-combat-choice').tap();
   await page.getByRole('button', { name: 'Sea Thread' }).tap();
   await page.getByRole('button', { name: 'Imprint on Die 1' }).tap();
-  await expect(page.locator('#interface')).toHaveAttribute('data-phase', 'battle');
+  await expect(page.getByRole('heading', { name: 'Combat rewards' })).toBeVisible();
   await context.close();
 });
 
@@ -267,6 +271,42 @@ test('Dice Pool opens the campaign and saves dice placed around slot hazards', a
   await expect(action(page, 'commit')).toBeEnabled();
   await action(page, 'commit').click();
   await expect(action(page, 'end')).toBeVisible();
+});
+
+test('Pool taking or skipping a die returns to combat rewards without an owned-dice section', async ({ page }) => {
+  const state = newCampaignRun('pool', 231);
+  const normal = state.map!.tiles.find(tile => tile.kind === 'normal' && frontier(state.map!).has(tile.id))!;
+  expect(explore(state, normal.id)).toBe(true);
+  state.combat!.intents = [];
+  for (const enemy of state.combat!.enemies) enemy.seep = enemy.hp;
+  expect(commitRoll(state) && endTurn(state)).toBe(true);
+  const key = 'reedmark:pool:v2';
+  const readSave = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as State, key);
+
+  await page.goto('/?mode=pool');
+  for (const take of [true, false]) {
+    await page.evaluate(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), { key, state });
+    await page.reload();
+    const main = page.getByRole('dialog', { name: 'Combat rewards' });
+    await expect(main).toBeVisible();
+    await action(page, 'open-combat-choice').click();
+    const picker = page.getByRole('dialog', { name: 'Choose a die' });
+    await expect(picker.locator('[data-action="offer"]')).toHaveCount(2);
+    await expect(picker.getByText('Owned dice')).toHaveCount(0);
+    if (take) await picker.getByRole('button', { name: 'Take die 1' }).click();
+    else await action(page, 'skip-combat-choice').click();
+    await expect(main).toBeVisible();
+    await expect(action(page, 'open-combat-choice')).toHaveCount(0);
+    expect((await readSave()).dice.length).toBe(take ? 6 : 5);
+
+    await action(page, 'collect-gold').click();
+    await page.reload();
+    await expect(main).toBeVisible();
+    await expect(action(page, 'collect-gold')).toHaveCount(0);
+    expect((await readSave()).gold).toBe(state.combatRewards!.gold);
+    await action(page, 'skip').click();
+    await expect(page.getByRole('heading', { name: 'Explore Reedmark' })).toBeVisible();
+  }
 });
 
 test('the Pool hamburger menu resets the saved run and returns to hero select', async ({ page }) => {
@@ -375,7 +415,7 @@ test('an exerted die shows the blank face image', async ({ page }) => {
   await expect(page.locator('button.seated[data-die="d4"] img')).toHaveAttribute('src', /face-art\/library\/blank\.webp$/);
 });
 
-test('the HUD shows gold, and a won fight pays gold on the spoils screen', async ({ page }) => {
+test('won fights pay gold immediately when the player taps the reward', async ({ page }) => {
   const state = newRun('fixed', 231);
   const c = state.combat!;
   c.enemies.forEach(e => { e.hp = 1; });
@@ -388,13 +428,15 @@ test('the HUD shows gold, and a won fight pays gold on the spoils screen', async
   await actor(page, 'gnat-a').click();
   await die(page, 'd1').click();
   await actor(page, 'gnat-b').click();
-  await expect(page.getByRole('heading', { name: 'Spoils' })).toBeVisible();
-  const banner = page.locator('.gold-banner');
-  await expect(banner).toBeVisible();
-  const earned = Number((await banner.innerText()).replace(/\D/g, ''));
+  await expect(page.getByRole('heading', { name: 'Combat rewards' })).toBeVisible();
+  const gold = action(page, 'collect-gold');
+  const earned = Number((await gold.getAttribute('aria-label'))!.replace(/\D/g, ''));
   expect(earned).toBeGreaterThanOrEqual(10);
   expect(earned).toBeLessThanOrEqual(20);
-  await expect(page.locator('.gold-hud .gold-amount')).toHaveText(`${earned}`);
+  await expect(page.locator('.gold-hud .gold-amount')).toHaveText('0');
+  await gold.click();
+  await expect(gold).toHaveCount(0);
+  await expect(page.locator('.gold-hud .gold-amount')).toHaveText(String(earned));
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('reedmark:fixed:v1')!)) as State;
   expect(saved.gold).toBe(earned);
 });
@@ -799,9 +841,10 @@ test('mobile long press opens one face layout for the reward item or owned die',
   state.phase = 'reward';
   state.offers = [{ kind: 'item', id: 'wick-wrap' }, { kind: 'item', id: 'molt-plate' }, { kind: 'item', id: 'cinder-needle' }];
   await saveFixture(page, state);
+  await action(page, 'open-combat-choice').tap();
   const item = page.getByRole('button', { name: 'Molt Plate' });
   const target = page.locator('[data-imprint-target="d4"]');
-  const dialog = page.getByRole('dialog');
+  const dialog = page.locator('.die-inspection');
   async function longPress(locator: Locator) {
     const point = await center(locator);
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
@@ -840,10 +883,10 @@ test('mobile long press opens one face layout for the reward item or owned die',
   await expect(item).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#interface')).toHaveAttribute('data-phase', 'reward');
   await target.tap();
-  await expect(page.locator('#interface')).toHaveAttribute('data-phase', 'battle');
+  await expect(page.getByRole('heading', { name: 'Combat rewards' })).toBeVisible();
 });
 
-test('rare boss spoils are inspectable on the immediate victory screen', async ({ page }) => {
+test('the final boss rewards can be collected before victory', async ({ page }) => {
   const state = newRun('fixed', 231);
   state.phase = 'reward';
   state.room = ROOMS.length - 2;
@@ -854,11 +897,22 @@ test('rare boss spoils are inspectable on the immediate victory screen', async (
   await action(page, 'commit').click();
   await die(page, 'd0').click();
   await actor(page, 'bellroot').click();
+  await expect(page.getByRole('heading', { name: 'Combat rewards' })).toBeVisible();
+  const relic = action(page, 'collect-relic');
+  await expect(relic).toBeVisible();
+  await relic.click();
+  await expect(relic).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'View owned relics' })).toBeVisible();
+  await action(page, 'collect-gold').click();
+  await action(page, 'open-combat-choice').click();
+  await expect(page.getByRole('heading', { name: 'Choose an imprint' })).toBeVisible();
+  await action(page, 'offer').click({ button: 'right' });
+  await expect(page.locator('.die-inspection')).toBeVisible();
+  await page.getByRole('button', { name: 'Close inspection' }).click();
+  await action(page, 'skip-combat-choice').click();
+  await expect(page.getByRole('heading', { name: 'Combat rewards' })).toBeVisible();
+  await action(page, 'skip').click();
   await expect(page.getByRole('heading', { name: 'Passage clear' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Boss spoils' })).toBeVisible();
-  await expect(page.locator('.boss-relic')).toContainText('Rare relic');
-  await page.locator('.boss-item').click();
-  await expect(page.getByRole('dialog')).toBeVisible();
 });
 
 test('the campaign map supports keyboard exploration and discards an old Fixed Five save', async ({ page }) => {
@@ -1027,6 +1081,6 @@ test('plays a complete Fixed Five campaign through the browser and all three bos
   expect(bosses).toEqual(['Bellroot', 'Floodgate Keeper', 'Stormwing Matriarch']);
   expect(state.phase).toBe('victory');
   await expect(page.getByRole('heading', { name: 'Passage clear' })).toBeVisible();
-  await expect(page.locator('.boss-relic')).toBeVisible();
+  expect(state.relics?.some(id => RELICS[id].rarity === 'rare')).toBe(true);
   expect(errors).toEqual([]);
 });

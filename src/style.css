@@ -264,6 +264,17 @@
   .subtle { background: #132026; color: #e3caa0; border: 1px solid #c09e695e; border-radius: 6px; padding: 7px 12px; font-size: .75rem; }
   .subtle:hover { border-color: #f8d382; color: #fff3c9; }
   .offer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px,1fr)); gap: 9px; }
+  .sheet.combat-rewards { width: min(430px, 100%); }
+  .combat-reward-list { display: grid; gap: 8px; }
+  .offer-card.combat-reward {
+    display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 10px;
+    min-height: 48px; padding: 9px 12px; touch-action: manipulation;
+  }
+  .combat-reward > .effect-icon { width: 1.65rem; height: 1.65rem; }
+  .combat-reward small { display: block; margin-top: 3px; color: #ded7ca; line-height: 1.3; }
+  .sheet.dice-reward { width: min(570px, 100%); }
+  .dice-reward .offer-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .dice-reward .offer-card { align-items: center; }
   .offer-card {
     min-width: 0; padding: 11px; display: flex; flex-direction: column; gap: 7px; align-items: start; text-align: left;
     border: 1px solid #93744e88; border-radius: 8px; background: linear-gradient(135deg,#243537,#19282d);

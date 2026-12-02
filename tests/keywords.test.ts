@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { CHARACTERS, DATA, DATA_ISSUES, DICE, FACE_IMAGE_PATHS, ITEMS } from '../src/content.ts';
 import { IMPLEMENTED_KEYWORDS, compileDb, compileFace } from '../src/data/runtime.ts';
 import { validate } from '../src/data/validate.ts';
-import { canPlay, commitRoll, endTurn, incoming, isExerted, newLinearRun as newRun, play, rollFace } from '../src/game.ts';
+import { canPlay, collectCombatReward, commitRoll, endTurn, incoming, isExerted, newLinearRun as newRun, play, rollFace } from '../src/game.ts';
 import type { Face as DataFace } from '../src/data/types.ts';
 
 const enemyTarget = (s: ReturnType<typeof newRun>, i = 0) => ({ kind: 'enemy', id: s.combat!.enemies[i].id }) as const;
@@ -219,13 +219,16 @@ test('winning a fight awards gold by rank and records it for the reward screen',
     assert(play(s, 'd0', enemyTarget(s, 0)));
     assert(play(s, 'd1', enemyTarget(s, 1)));
     assert.equal(s.phase, 'reward');
-    assert(s.lastGold >= 10 && s.lastGold <= 20, `gold ${s.lastGold}`);
-    assert.equal(s.gold, s.lastGold);
-    seen.add(s.lastGold);
-    const before = s.gold;
+    const amount = s.combatRewards!.gold!;
+    assert(amount >= 10 && amount <= 20);
+    seen.add(amount);
+    assert.equal(s.gold, 0);
+    assert(collectCombatReward(s, 'gold'));
+    assert.equal(s.gold, amount);
+    assert.equal(collectCombatReward(s, 'gold'), false);
     assert(advance(s));
-    assert.equal(s.lastGold, 0);
-    assert.equal(s.gold, before);
+    assert.equal(s.combatRewards, undefined);
+    assert.equal(s.gold, amount);
   }
   assert(seen.size > 3, 'gold amounts should vary between seeds');
 });
