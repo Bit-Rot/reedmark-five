@@ -771,8 +771,8 @@ function renderSelect(): HTMLElement {
 function renderMenu(): HTMLElement {
   const pane = sheet('Menu', button('subtle', 'menu', 'Close menu', 'Close'));
   pane.classList.add('menu-sheet');
-  pane.setAttribute('role', 'dialog');
   if (variant === 'pool') {
+    pane.setAttribute('role', 'dialog');
     pane.append(element('div', 'menu-actions', button('control control--danger', 'reset-run', 'Reset run', 'Reset run')));
   } else if (confirmingAbandon) {
     pane.append(

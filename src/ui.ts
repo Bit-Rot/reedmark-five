@@ -167,22 +167,31 @@ export class FaceTooltips {
   constructor(private root: HTMLElement, private suppressed: () => boolean) {
     this.panel.id = 'reedmark-face-tooltip';
     this.panel.setAttribute('role', 'tooltip');
-    const hover = matchMedia('(any-hover: hover)');
-    let touchInput = !hover.matches;
+    const touchOnly = matchMedia('(pointer: coarse) and (any-hover: none)');
+    const isTouchPointer = (event: PointerEvent) => event.pointerType === 'touch' || event.pointerType === 'pen';
+    let input: 'pointer' | 'touch' | 'keyboard' = touchOnly.matches ? 'touch' : 'pointer';
     const showHint = (anchor: HTMLElement | null) => {
-      if (touchInput && anchor?.hasAttribute('data-die')) this.hide();
+      if (input === 'touch' && anchor?.hasAttribute('data-die')) this.hide();
       else this.show(anchor);
     };
     root.addEventListener('pointerdown', event => {
-      touchInput = event.pointerType !== 'mouse' || !hover.matches;
-      if (touchInput) this.hide();
+      input = isTouchPointer(event) || touchOnly.matches ? 'touch' : 'pointer';
+      if (input === 'touch') this.hide();
     }, true);
-    document.addEventListener('keydown', () => { touchInput = false; }, true);
+    document.addEventListener('keydown', () => { input = 'keyboard'; }, true);
+    root.addEventListener('pointermove', event => {
+      if (input === 'keyboard' && !isTouchPointer(event) && (event.movementX || event.movementY)) {
+        input = 'pointer';
+        showHint(hintAt(event.target));
+      }
+    });
+    // Closing an inspection can reveal the canvas under a stationary pointer.
+    // Keep the keyboard focus hint until the pointer actually moves.
     root.addEventListener('pointerover', event => {
-      if (event.pointerType === 'mouse' && hover.matches) showHint(hintAt(event.target));
+      if (input !== 'keyboard' && !isTouchPointer(event)) showHint(hintAt(event.target));
     });
     root.addEventListener('pointerout', event => {
-      if (event.pointerType === 'mouse' && hover.matches && hintAt(event.target) !== hintAt(event.relatedTarget)) {
+      if (input !== 'keyboard' && !isTouchPointer(event) && hintAt(event.target) !== hintAt(event.relatedTarget)) {
         showHint(hintAt(event.relatedTarget));
       }
     });
