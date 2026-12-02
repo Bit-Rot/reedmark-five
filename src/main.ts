@@ -15,7 +15,7 @@ import { CAMP_HEAL, actionPreview, baseRerolls, advance, canPlaceDie, canPlay, c
   faceFor, facesFor, newLinearRun, newRun, offerTargets, play, previewDie, previewUpgrade, reroll, rollFace, setHold, skipCombatChoice, startBoss, starterRelicFor } from './game.ts';
 import { dieHazards, intentHazards, slotHazards, slotLocked } from './hazards.ts';
 import { SLOTS } from './model.ts';
-import { poolShortcutDice } from './formation.ts';
+import { combatShortcutDice } from './formation.ts';
 import { hasEffect } from './pool-equipment.ts';
 import { canManageEquipment, equipmentFor, equipmentOwner, looseEquipment, markEquipmentSeen, moveEquipment, reorderBag } from './pool-equipment.ts';
 import type { Die, EnemyHazard, Face, Offer, Relic, Roll, Slot, State, Target, Variant } from './model.ts';
@@ -237,7 +237,7 @@ function worldLayer(): HTMLElement {
     actor.dataset.actorFrame = enemy.id;
     world.append(actor);
   }
-  const shortcuts = variant === 'pool' ? poolShortcutDice(combat) : [];
+  const shortcuts = combatShortcutDice(combat);
   combat.rolls.forEach(roll => {
     if (roll.held || roll.used) return;
     const shortcut = shortcuts.indexOf(roll.dieId) + 1;
@@ -249,15 +249,15 @@ function worldLayer(): HTMLElement {
     const label = faceText(face, roll.boost);
     const compact = variant === 'pool';
     const preview = element('span', compact ? 'cube-tag formation-die-tag' : 'cube-tag',
-      shortcut ? element('kbd', 'die-shortcut', String(shortcut)) : null,
+      ordered() && shortcut ? element('kbd', 'die-shortcut', String(shortcut)) : null,
       compact ? chips(face, roll.boost) : chips(face, roll.boost, 'labels'),
       hazards.length ? element('span', 'formation-die-hazards', ...hazards.map(hazardChip)) : null,
       position ? element('small', '', position) : null);
     const dieButton = button(`stage-cube tone-${identity.tone}`, 'die', position ? `${label}, ${position}` : label,
       element('span', 'world-face', faceEmblem(face)), preview);
     if (ordered()) dieButton.setAttribute('aria-description',
-      [variant === 'pool' ? (shortcut ? 'Press ' + shortcut + ' or tap to hold.' : 'Tap to hold.') + ' Drag to arrange.'
-        : 'Tap to hold, drag to arrange, or press a number from 1 to 5.', ...hazards.map(hazardLabel)].join(' '));
+      [shortcut ? 'Press ' + shortcut + ' or tap to hold. Drag to arrange.' : 'Tap to hold. Drag to arrange.',
+        ...hazards.map(hazardLabel)].join(' '));
     if (shortcut) dieButton.setAttribute('aria-keyshortcuts', String(shortcut));
     dieButton.dataset.worldDie = roll.dieId;
     dieButton.dataset.die = roll.dieId;
@@ -286,7 +286,7 @@ function tray(): HTMLElement | null {
   if (state.phase !== 'battle' || !state.combat) return null;
   const combat = state.combat;
   const playing = combat.phase === 'play';
-  const shortcuts = variant === 'pool' ? poolShortcutDice(combat) : [];
+  const shortcuts = combatShortcutDice(combat);
   const rack = element('div', ordered() ? 'rack formation-rack' : 'rack');
   if (!ordered()) rack.dataset.hold = 'true';
   rack.setAttribute('aria-label', 'Dice sockets');
@@ -323,7 +323,7 @@ function tray(): HTMLElement | null {
       const shortcut = shortcuts.indexOf(roll.dieId) + 1;
       if (shortcut && !positionLocked) {
         seated.setAttribute('aria-keyshortcuts', String(shortcut));
-        if (!playing) seated.prepend(element('kbd', 'die-shortcut', String(shortcut)));
+        if (ordered() && !playing) seated.prepend(element('kbd', 'die-shortcut', String(shortcut)));
       }
       seated.dataset.die = roll.dieId;
       seated.dataset.inspectDie = roll.dieId;
@@ -345,9 +345,8 @@ function tray(): HTMLElement | null {
         seated.setAttribute('aria-disabled', 'true');
         seated.setAttribute('aria-description', 'Reroll locked this die in its slot.');
       } else if (ordered()) {
-        seated.setAttribute('aria-description', variant === 'pool'
-          ? (shortcut ? 'Press ' + shortcut + ' or tap to release.' : 'Tap to release.') + ' Drag or use Shift and a number key to move.'
-          : 'Tap to release, or drag or press a number from 1 to 5 to move.');
+        seated.setAttribute('aria-description',
+          (shortcut ? 'Press ' + shortcut + ' or tap to release.' : 'Tap to release.') + ' Drag or use Shift and a number key to move.');
       }
       slot.append(seated);
     }
@@ -380,9 +379,11 @@ function tray(): HTMLElement | null {
   if (combat.phase === 'roll') {
     const left = combat.rerolls;
     const re = button('control control--secondary', 'reroll', `Reroll, ${left} left`,
-      element('span', '', '↻'), 'Reroll', element('kbd', '', '' + left));
+      element('span', '', '↻'), 'Reroll', element('kbd', '', '' + left), element('kbd', '', 'R'));
+    re.setAttribute('aria-keyshortcuts', 'R');
     re.disabled = rolling || !left || !combat.rolls.some(roll => willReroll(state, roll));
-    const lock = button('control control--primary', 'commit', 'Commit dice', 'Commit');
+    const lock = button('control control--primary', 'commit', 'Commit dice', 'Commit', element('kbd', '', 'E'));
+    lock.setAttribute('aria-keyshortcuts', 'E');
     lock.disabled = rolling;
     commands.append(re, lock);
   } else {
@@ -1846,10 +1847,18 @@ document.addEventListener('keydown', event => {
     return;
   }
   const combat = state.combat;
-  if (state.phase === 'battle' && ordered() && combat && !rolling && !choosing && !menu && !ledger
-    && !inspection && !drag && !equipmentDrag && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey
+  if (state.phase === 'battle' && combat && !rolling && !choosing && !menu && !ledger
+    && !inspection && !drag && !equipmentDrag && !event.defaultPrevented && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey
     && !(event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest('input, textarea, select')))) {
-    const placement = variant === 'pool' && event.shiftKey ? /^Digit([1-5])$/.exec(event.code) : null;
+    const key = event.key.toLowerCase();
+    if (combat.phase === 'roll' && (key === 'r' || key === 'e')) {
+      event.preventDefault();
+      const action = key === 'r' ? 'reroll' : 'commit';
+      view.querySelector<HTMLButtonElement>('button[data-action="' + action + '"]')?.click();
+      return;
+    }
+
+    const placement = event.shiftKey && combat.formation ? /^Digit([1-5])$/.exec(event.code) : null;
     if (placement && combat.phase === 'roll') {
       const id = (document.activeElement as HTMLElement | null)?.dataset.die;
       if (id) {
@@ -1858,21 +1867,12 @@ document.addEventListener('keydown', event => {
       }
       return;
     }
-    const digit = /^[1-5]$/.test(event.key) ? event.key
-      : variant === 'pool' ? /^Numpad([1-5])$/.exec(event.code)?.[1] : undefined;
-    if (digit) {
-      const index = Number(digit) - 1;
-      if (variant === 'pool' && !event.shiftKey) {
-        event.preventDefault();
-        const id = poolShortcutDice(combat)[index];
-        if (id) toggleDie(id);
-      } else if (variant === 'fixed' && combat.phase === 'roll') {
-        const id = (document.activeElement as HTMLElement | null)?.dataset.die;
-        if (id) {
-          event.preventDefault();
-          arrangeDie(id, index);
-        }
-      }
+
+    const digit = /^[1-5]$/.test(event.key) ? event.key : /^Numpad([1-5])$/.exec(event.code)?.[1];
+    if (digit && !event.shiftKey) {
+      event.preventDefault();
+      const id = combatShortcutDice(combat)[Number(digit) - 1];
+      if (id) toggleDie(id);
       return;
     }
   }

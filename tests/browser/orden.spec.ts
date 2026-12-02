@@ -61,10 +61,10 @@ test('Reroll locks held dice and Commit opens manual tap and drag play', async (
   await expect(die(page, 'd2')).toHaveAttribute('data-world-die', 'd2');
 
   await die(page, 'd2').focus();
-  await page.keyboard.press('2');
+  await page.keyboard.press('Shift+2');
   await expect(slot(page, 1).locator(die(page, 'd2'))).toBeVisible();
   await die(page, 'd1').focus();
-  await page.keyboard.press('4');
+  await page.keyboard.press('Shift+4');
   await expect(slot(page, 3).locator(die(page, 'd1'))).toBeVisible();
 
   for (let count = 2; count > 0; count--) await page.getByRole('button', { name: `Reroll, ${count} left` }).click();
@@ -80,7 +80,7 @@ test('Reroll locks held dice and Commit opens manual tap and drag play', async (
   await mouseDrag(page, loose, slot(page, 1));
   await expect(loose).toHaveAttribute('data-world-die', 'd4');
   await loose.focus();
-  await page.keyboard.press('5');
+  await page.keyboard.press('Shift+5');
   await expect(slot(page, 4).locator(loose)).toBeVisible();
   await loose.click();
   await expect(loose).toHaveAttribute('data-world-die', 'd4');
@@ -174,11 +174,11 @@ test('Bypass makes a sealed slot playable after Commit', async ({ page }) => {
   await loadBattle(page, true);
   const shield = die(page, 'd2');
   await shield.focus();
-  await page.keyboard.press('2');
+  await page.keyboard.press('Shift+2');
   await page.getByRole('button', { name: 'Commit dice' }).click();
   await expect(slot(page, 1).locator(shield)).toHaveAccessibleName('2 Block, Bypass');
   await expect(shield).toBeEnabled();
-  await shield.click();
+  await page.keyboard.press('2');
   await expect(slot(page, 1).locator('.is-spent')).toBeVisible();
   await expect(page.locator('[data-threat]')).toHaveAccessibleName(/2 Block/);
 });
@@ -191,11 +191,11 @@ test('the hero picker enables formation only for Orden and preserves the other h
     await page.goto(`/?seed=231&route=linear&character=${hero}`);
     await expect(page.locator('.combat-tray')).toBeVisible();
     await expect(page.locator('.formation-rack')).toHaveCount(0);
-    await die(page, 'd2').focus();
-    await page.keyboard.press('5');
+    await page.keyboard.press('3');
+    await expect(slot(page, 2).locator(die(page, 'd2'))).toBeVisible();
+    await page.keyboard.press('3');
     await expect(die(page, 'd2')).toHaveAttribute('data-world-die', 'd2');
     await die(page, 'd2').click();
-    await expect(slot(page, 2).locator(die(page, 'd2'))).toBeVisible();
     await page.getByRole('button', { name: 'Reroll, 2 left' }).click();
     await page.getByRole('button', { name: 'Reroll, 1 left' }).click();
     await expect(page.getByRole('button', { name: 'End turn' })).toBeVisible();
