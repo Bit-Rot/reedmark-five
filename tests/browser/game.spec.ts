@@ -709,6 +709,47 @@ test('loose dice show their named keywords on mobile and refresh them after rero
   await expect(tag('d4').locator('.chip-label')).toHaveText(['Blank']);
 });
 
+test('Pool shows each illustrated Orden effect under a rolled die on mobile', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+  });
+  await using cleanup = { [Symbol.asyncDispose]: () => context.close() };
+  const page = await context.newPage();
+  const state = newCampaignRun('pool', 231);
+  const normal = state.map!.tiles.find(tile => tile.kind === 'normal' && frontier(state.map!).has(tile.id))!;
+  expect(explore(state, normal.id)).toBe(true);
+  const roll = state.combat!.rolls[0];
+  const starter = state.dice.find(die => die.id === roll.dieId)!;
+  starter.item = 'two-front-standard';
+  starter.imprints = { top: starter.item, right: starter.item };
+  roll.slot = 'top';
+
+  await page.addInitScript(save => localStorage.setItem('reedmark:pool:v2', JSON.stringify(save)), state);
+  await page.goto('/?mode=pool');
+  const rolled = die(page, roll.dieId);
+  const preview = rolled.locator('.formation-die-tag');
+  const icons = preview.locator('.effect-icon');
+  await expect(preview).toHaveCSS('opacity', '1');
+  await expect(icons).toHaveCount(3);
+  for (const kind of ['hit', 'flank', 'neighborPair']) {
+    const icon = preview.locator('.effect-icon--' + kind);
+    const image = icon.locator('img');
+    await expect(image).toBeVisible();
+    await expect(image).toHaveJSProperty('complete', true);
+    expect(await image.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    expect((await icon.boundingBox())!.width).toBeGreaterThanOrEqual(18);
+  }
+  const box = (await preview.boundingBox())!;
+  expect(box.x).toBeGreaterThan(0);
+  expect(box.x + box.width).toBeLessThan(320);
+  expect(box.y).toBeGreaterThan((await center(rolled)).y);
+  expect(box.y + box.height).toBeLessThan((await page.locator('.combat-tray').boundingBox())!.y);
+
+  const flank = preview.locator('.effect-icon--flank');
+  await flank.locator('img').evaluate(img => { (img as HTMLImageElement).src = 'data:image/webp,invalid'; });
+  await expect(flank).toHaveText('⋈');
+});
+
 test('mobile long press inspects a battle die without holding or playing it', async ({ browser }) => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',

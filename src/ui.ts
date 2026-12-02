@@ -63,9 +63,10 @@ export function effectIcon(kind: EffectKey, image?: string): HTMLElement {
   node.setAttribute('aria-hidden', 'true');
   if (url) {
     const img = element('img');
-    img.src = url;
     img.alt = '';
     img.draggable = false;
+    img.addEventListener('error', () => img.replaceWith(effect.symbol), { once: true });
+    img.src = url;
     node.append(img);
   } else {
     node.textContent = effect.symbol;
