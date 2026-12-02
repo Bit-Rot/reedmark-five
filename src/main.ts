@@ -14,6 +14,7 @@ import { actionPreview, baseRerolls, advance, canPlaceDie, canPlay, canTakeEvent
   faceFor, facesFor, newLinearRun, newRun, offerTargets, play, previewDie, previewUpgrade, reroll, rollFace, setHold, skipCombatChoice, startBoss, starterRelicFor } from './game.ts';
 import { dieHazards, intentHazards, slotHazards, slotLocked } from './hazards.ts';
 import { SLOTS } from './model.ts';
+import { combatShortcutDice } from './formation.ts';
 import type { Die, EnemyHazard, Face, Offer, Relic, Roll, Slot, State, Target, Variant } from './model.ts';
 import { EFFECTS, faceImageUrl, loadEffectImages, loadFaceImages } from './effects.ts';
 import { art, Battlefield } from './scene.ts';
@@ -222,8 +223,10 @@ function worldLayer(): HTMLElement {
     actor.dataset.actorFrame = enemy.id;
     world.append(actor);
   }
+  const shortcuts = combatShortcutDice(combat);
   combat.rolls.forEach(roll => {
     if (roll.held || roll.used) return;
+    const shortcut = shortcuts.indexOf(roll.dieId) + 1;
     const die = owned(roll.dieId);
     const identity = DICE[die.template];
     const face = rollFace(state, roll);
@@ -232,13 +235,16 @@ function worldLayer(): HTMLElement {
     const label = faceText(face, roll.boost);
     const compact = variant === 'pool';
     const preview = element('span', compact ? 'cube-tag formation-die-tag' : 'cube-tag',
+      ordered() && shortcut ? element('kbd', 'die-shortcut', String(shortcut)) : null,
       compact ? chips(face, roll.boost) : chips(face, roll.boost, 'labels'),
       hazards.length ? element('span', 'formation-die-hazards', ...hazards.map(hazardChip)) : null,
       position ? element('small', '', position) : null);
     const dieButton = button(`stage-cube tone-${identity.tone}`, 'die', position ? `${label}, ${position}` : label,
       element('span', 'world-face', faceEmblem(face)), preview);
     if (ordered()) dieButton.setAttribute('aria-description',
-      ['Tap to hold, drag to arrange, or press a number from 1 to 5.', ...hazards.map(hazardLabel)].join(' '));
+      [shortcut ? 'Press ' + shortcut + ' or tap to hold. Drag to arrange.' : 'Tap to hold. Drag to arrange.',
+        ...hazards.map(hazardLabel)].join(' '));
+    if (shortcut) dieButton.setAttribute('aria-keyshortcuts', String(shortcut));
     dieButton.dataset.worldDie = roll.dieId;
     dieButton.dataset.die = roll.dieId;
     dieButton.dataset.inspectDie = roll.dieId;
@@ -266,6 +272,7 @@ function tray(): HTMLElement | null {
   if (state.phase !== 'battle' || !state.combat) return null;
   const combat = state.combat;
   const playing = combat.phase === 'play';
+  const shortcuts = combatShortcutDice(combat);
   const rack = element('div', ordered() ? 'rack formation-rack' : 'rack');
   if (!ordered()) rack.dataset.hold = 'true';
   rack.setAttribute('aria-label', 'Dice sockets');
@@ -298,6 +305,11 @@ function tray(): HTMLElement | null {
             : position ? element('small', 'slot-tag', position) : null,
           hazards.length ? element('span', 'formation-die-hazards', ...hazards.map(hazardChip)) : null)
           : position ? element('small', 'slot-tag', position) : null);
+      const shortcut = shortcuts.indexOf(roll.dieId) + 1;
+      if (shortcut && !positionLocked) {
+        seated.setAttribute('aria-keyshortcuts', String(shortcut));
+        if (ordered() && !playing) seated.prepend(element('kbd', 'die-shortcut', String(shortcut)));
+      }
       seated.dataset.die = roll.dieId;
       seated.dataset.inspectDie = roll.dieId;
       helpOn(seated, face, roll.boost);
@@ -313,7 +325,8 @@ function tray(): HTMLElement | null {
         seated.setAttribute('aria-disabled', 'true');
         seated.setAttribute('aria-description', 'Reroll locked this die in its slot.');
       } else if (ordered()) {
-        seated.setAttribute('aria-description', 'Tap to release, or drag or press a number from 1 to 5 to move.');
+        seated.setAttribute('aria-description',
+          (shortcut ? 'Press ' + shortcut + ' or tap to release.' : 'Tap to release.') + ' Drag or use Shift and a number key to move.');
       }
       slot.append(seated);
     }
@@ -346,9 +359,11 @@ function tray(): HTMLElement | null {
   if (combat.phase === 'roll') {
     const left = combat.rerolls;
     const re = button('control control--secondary', 'reroll', `Reroll, ${left} left`,
-      element('span', '', '↻'), 'Reroll', element('kbd', '', '' + left));
+      element('span', '', '↻'), 'Reroll', element('kbd', '', '' + left), element('kbd', '', 'R'));
+    re.setAttribute('aria-keyshortcuts', 'R');
     re.disabled = rolling || !left || combat.rolls.every(roll => roll.held);
-    const lock = button('control control--primary', 'commit', 'Commit dice', 'Commit');
+    const lock = button('control control--primary', 'commit', 'Commit dice', 'Commit', element('kbd', '', 'E'));
+    lock.setAttribute('aria-keyshortcuts', 'E');
     lock.disabled = rolling;
     commands.append(re, lock);
   } else {
@@ -1200,17 +1215,23 @@ function autoCommit(): boolean {
 function toggleDie(id: string): void {
   const combat = state.combat;
   const roll = current(id);
-  if (!combat || !roll || roll.used) return;
+  if (state.phase !== 'battle' || !combat || !roll || roll.used) return;
   if (combat.phase === 'roll') {
     if (setHold(state, id, !roll.held)) {
       save();
       render();
     }
-  } else if (selected && selected !== id && canPlay(state, selected, { kind: 'die', id })) {
+    return;
+  }
+
+  const face = rollFace(state, roll);
+  const position = combat.formation?.findIndex(slot => slot?.dieId === id) ?? combat.rolls.indexOf(roll);
+  if (slotLocked(combat, position, face)) return;
+  if (selected && selected !== id && canPlay(state, selected, { kind: 'die', id })) {
     apply(selected, { kind: 'die', id });
-  } else {
+  } else if (face.target !== 'none') {
     // Faces that need no aiming (self or all enemies) are used the moment they are chosen.
-    const aim = automaticTarget(rollFace(state, roll));
+    const aim = automaticTarget(face);
     if (aim && canPlay(state, id, aim)) {
       selected = null;
       apply(id, aim);
@@ -1573,13 +1594,35 @@ document.addEventListener('keydown', event => {
     }
     return;
   }
-  if (ordered() && state.combat?.phase === 'roll' && !rolling && !menu && !ledger && !inspection && !drag && /^[1-5]$/.test(event.key)) {
-    const id = (document.activeElement as HTMLElement | null)?.dataset.die;
-    if (id) {
+  const combat = state.combat;
+  if (state.phase === 'battle' && combat && !rolling && !choosing && !menu && !ledger
+    && !inspection && !drag && !event.defaultPrevented && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey
+    && !(event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest('input, textarea, select')))) {
+    const key = event.key.toLowerCase();
+    if (combat.phase === 'roll' && (key === 'r' || key === 'e')) {
       event.preventDefault();
-      arrangeDie(id, Number(event.key) - 1);
+      const action = key === 'r' ? 'reroll' : 'commit';
+      view.querySelector<HTMLButtonElement>('button[data-action="' + action + '"]')?.click();
+      return;
     }
-    return;
+
+    const placement = event.shiftKey && combat.formation ? /^Digit([1-5])$/.exec(event.code) : null;
+    if (placement && combat.phase === 'roll') {
+      const id = (document.activeElement as HTMLElement | null)?.dataset.die;
+      if (id) {
+        event.preventDefault();
+        arrangeDie(id, Number(placement[1]) - 1);
+      }
+      return;
+    }
+
+    const digit = /^[1-5]$/.test(event.key) ? event.key : /^Numpad([1-5])$/.exec(event.code)?.[1];
+    if (digit && !event.shiftKey) {
+      event.preventDefault();
+      const id = combatShortcutDice(combat)[Number(digit) - 1];
+      if (id) toggleDie(id);
+      return;
+    }
   }
   if (event.key !== 'Escape') return;
   tooltips.hide();

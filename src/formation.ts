@@ -1,5 +1,17 @@
 import { FORMATION_SIZE } from './model.ts';
-import type { Face, Part } from './model.ts';
+import type { Combat, Face, Part } from './model.ts';
+
+/** Draw order for loose dice, then socket order after Commit or when only one socket is unlocked. */
+export function combatShortcutDice(combat: Combat): (string | undefined)[] {
+  const row = combat.formation;
+  if (!row) return combat.rolls.map(roll => roll.dieId);
+  if (combat.phase === 'play') return row.map(slot => slot?.dieId);
+  if (row.filter(slot => !slot?.locked).length <= 1) {
+    const loose = combat.rolls.find(roll => !roll.held && !roll.used);
+    return row.map(slot => slot?.locked ? undefined : slot?.dieId ?? loose?.dieId);
+  }
+  return combat.rolls.map(roll => roll.dieId);
+}
 
 export function positionFace(face: Face, row: readonly (Face | null)[], index: number, threatened: boolean, canHaste: boolean): Face {
   const neighbors = [row[index - 1], row[index + 1]];
